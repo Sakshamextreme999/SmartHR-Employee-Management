@@ -1,0 +1,297 @@
+<div class="page">
+  <!-- Page Header -->
+  <div class="page-header">
+    <div>
+      <h1 class="page-title">Employees</h1>
+      <p class="page-subtitle">Manage your workforce</p>
+    </div>
+    <button class="btn btn-primary" (click)="openAdd()">
+      <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="currentColor" width="18" height="18">
+        <path d="M19 13h-6v6h-2v-6H5v-2h6V5h2v6h6v2z"/>
+      </svg>
+      Add Employee
+    </button>
+  </div>
+
+  <!-- Success / Error messages -->
+  @if (successMessage()) {
+    <div class="alert alert-success" style="margin-bottom: 16px;">
+      <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="currentColor" width="18" height="18" style="flex-shrink:0">
+        <path d="M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm-2 15-5-5 1.41-1.41L10 14.17l7.59-7.59L19 8l-9 9z"/>
+      </svg>
+      {{ successMessage() }}
+    </div>
+  }
+
+  @if (error()) {
+    <div class="alert alert-danger" style="margin-bottom: 16px;">
+      <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="currentColor" width="18" height="18" style="flex-shrink:0">
+        <path d="M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm1 15h-2v-2h2v2zm0-4h-2V7h2v6z"/>
+      </svg>
+      {{ error() }}
+    </div>
+  }
+
+  <!-- Toolbar -->
+  <div class="card" style="padding: 16px 20px; margin-bottom: 16px;">
+    <div class="toolbar">
+      <div class="search-wrap">
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="currentColor" width="16" height="16">
+          <path d="M15.5 14h-.79l-.28-.27C15.41 12.59 16 11.11 16 9.5 16 5.91 13.09 3 9.5 3S3 5.91 3 9.5 5.91 16 9.5 16c1.61 0 3.09-.59 4.23-1.57l.27.28v.79l5 4.99L20.49 19l-4.99-5zm-6 0C7.01 14 5 11.99 5 9.5S7.01 5 9.5 5 14 7.01 14 9.5 11.99 14 9.5 14z"/>
+        </svg>
+        <input
+          type="text"
+          class="form-control search-input"
+          placeholder="Search by name, email or phone..."
+          [ngModel]="searchQuery()"
+          (ngModelChange)="searchQuery.set($event)"
+        />
+      </div>
+
+      <select
+        class="form-control filter-select"
+        [ngModel]="statusFilter()"
+        (ngModelChange)="statusFilter.set($event)"
+      >
+        <option value="">All Statuses</option>
+        <option value="Active">Active</option>
+        <option value="Inactive">Inactive</option>
+      </select>
+
+      <select
+        class="form-control filter-select"
+        [ngModel]="departmentFilter()"
+        (ngModelChange)="departmentFilter.set(+$event)"
+      >
+        <option [value]="0">All Departments</option>
+        @for (dept of departments(); track dept.departmentId) {
+          <option [value]="dept.departmentId">{{ dept.departmentName }}</option>
+        }
+      </select>
+
+      @if (searchQuery() || statusFilter() || departmentFilter()) {
+        <button class="btn btn-secondary" (click)="clearFilters()">
+          Clear
+        </button>
+      }
+    </div>
+  </div>
+
+  <!-- Table -->
+  <div class="card">
+    @if (loading()) {
+      <div class="spinner-wrap">
+        <div class="spinner"></div>
+      </div>
+    } @else if (filteredEmployees().length === 0) {
+      <div class="empty-state">
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="currentColor" width="48" height="48">
+          <path d="M16 11c1.66 0 2.99-1.34 2.99-3S17.66 5 16 5c-1.66 0-3 1.34-3 3s1.34 3 3 3zm-8 0c1.66 0 2.99-1.34 2.99-3S9.66 5 8 5C6.34 5 5 6.34 5 8s1.34 3 3 3zm0 2c-2.33 0-7 1.17-7 3.5V19h14v-2.5c0-2.33-4.67-3.5-7-3.5zm8 0c-.29 0-.62.02-.97.05 1.16.84 1.97 1.97 1.97 3.45V19h6v-2.5c0-2.33-4.67-3.5-7-3.5z"/>
+        </svg>
+        @if (employees().length === 0) {
+          <p>No employees yet. Click <strong>Add Employee</strong> to get started.</p>
+        } @else {
+          <p>No employees match your filters.</p>
+          <button class="btn btn-secondary" (click)="clearFilters()" style="margin-top:8px">Clear filters</button>
+        }
+      </div>
+    } @else {
+      <div class="table-responsive">
+        <table class="data-table">
+          <thead>
+            <tr>
+              <th>Employee</th>
+              <th>Contact</th>
+              <th>Department</th>
+              <th>Salary</th>
+              <th>Status</th>
+              <th style="width: 100px;">Actions</th>
+            </tr>
+          </thead>
+          <tbody>
+            @for (emp of filteredEmployees(); track emp.employeeId) {
+              <tr>
+                <td>
+                  <div class="employee-cell">
+                    <div class="avatar">{{ emp.firstName.charAt(0) }}{{ emp.lastName.charAt(0) }}</div>
+                    <div>
+                      <div class="emp-name">{{ emp.firstName }} {{ emp.lastName }}</div>
+                      <div class="emp-id">#{{ emp.employeeId }}</div>
+                    </div>
+                  </div>
+                </td>
+                <td>
+                  <div class="contact-cell">
+                    <div>{{ emp.email }}</div>
+                    <div class="contact-phone">{{ emp.phone }}</div>
+                  </div>
+                </td>
+                <td>{{ getDepartmentName(emp.departmentId) }}</td>
+                <td class="salary-cell">{{ emp.salary | currency:'USD':'symbol':'1.0-0' }}</td>
+                <td>
+                  <span class="badge" [class.badge-success]="emp.status === 'Active'" [class.badge-danger]="emp.status !== 'Active'">
+                    {{ emp.status }}
+                  </span>
+                </td>
+                <td>
+                  <div class="actions">
+                    <button class="btn-icon" (click)="openEdit(emp)" title="Edit">
+                      <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="currentColor" width="16" height="16">
+                        <path d="M3 17.25V21h3.75L17.81 9.94l-3.75-3.75L3 17.25zM20.71 7.04c.39-.39.39-1.02 0-1.41l-2.34-2.34c-.39-.39-1.02-.39-1.41 0l-1.83 1.83 3.75 3.75 1.83-1.83z"/>
+                      </svg>
+                    </button>
+                    <button class="btn-icon danger" (click)="openDelete(emp)" title="Delete">
+                      <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="currentColor" width="16" height="16">
+                        <path d="M6 19c0 1.1.9 2 2 2h8c1.1 0 2-.9 2-2V7H6v12zM19 4h-3.5l-1-1h-5l-1 1H5v2h14V4z"/>
+                      </svg>
+                    </button>
+                  </div>
+                </td>
+              </tr>
+            }
+          </tbody>
+        </table>
+      </div>
+      <div class="table-footer">
+        Showing {{ filteredEmployees().length }} of {{ employees().length }} employee{{ employees().length !== 1 ? 's' : '' }}
+      </div>
+    }
+  </div>
+</div>
+
+<!-- Add / Edit Modal -->
+@if (modalMode() === 'add' || modalMode() === 'edit') {
+  <div class="modal-overlay" (click)="closeModal()">
+    <div class="modal" (click)="$event.stopPropagation()">
+      <div class="modal-header">
+        <h3 class="modal-title">{{ modalMode() === 'add' ? 'Add Employee' : 'Edit Employee' }}</h3>
+        <button class="btn-icon" (click)="closeModal()">
+          <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="currentColor" width="18" height="18">
+            <path d="M19 6.41L17.59 5 12 10.59 6.41 5 5 6.41 10.59 12 5 17.59 6.41 19 12 13.41 17.59 19 19 17.59 13.41 12z"/>
+          </svg>
+        </button>
+      </div>
+
+      <div class="modal-body">
+        <div class="form-row">
+          <div class="form-group">
+            <label class="form-label">First Name <span class="required">*</span></label>
+            <input type="text" class="form-control" [class.is-invalid]="formErrors['firstName']"
+              [(ngModel)]="form.firstName" placeholder="John" />
+            @if (formErrors['firstName']) {
+              <span class="form-error">{{ formErrors['firstName'] }}</span>
+            }
+          </div>
+          <div class="form-group">
+            <label class="form-label">Last Name <span class="required">*</span></label>
+            <input type="text" class="form-control" [class.is-invalid]="formErrors['lastName']"
+              [(ngModel)]="form.lastName" placeholder="Doe" />
+            @if (formErrors['lastName']) {
+              <span class="form-error">{{ formErrors['lastName'] }}</span>
+            }
+          </div>
+        </div>
+
+        <div class="form-group">
+          <label class="form-label">Email <span class="required">*</span></label>
+          <input type="email" class="form-control" [class.is-invalid]="formErrors['email']"
+            [(ngModel)]="form.email" placeholder="john.doe@company.com" />
+          @if (formErrors['email']) {
+            <span class="form-error">{{ formErrors['email'] }}</span>
+          }
+        </div>
+
+        <div class="form-row">
+          <div class="form-group">
+            <label class="form-label">Phone <span class="required">*</span></label>
+            <input type="tel" class="form-control" [class.is-invalid]="formErrors['phone']"
+              [(ngModel)]="form.phone" placeholder="+1 555 000 0000" />
+            @if (formErrors['phone']) {
+              <span class="form-error">{{ formErrors['phone'] }}</span>
+            }
+          </div>
+          <div class="form-group">
+            <label class="form-label">Salary (USD)</label>
+            <input type="number" class="form-control" [class.is-invalid]="formErrors['salary']"
+              [(ngModel)]="form.salary" placeholder="50000" min="0" />
+            @if (formErrors['salary']) {
+              <span class="form-error">{{ formErrors['salary'] }}</span>
+            }
+          </div>
+        </div>
+
+        <div class="form-row">
+          <div class="form-group">
+            <label class="form-label">Department <span class="required">*</span></label>
+            <select class="form-control" [class.is-invalid]="formErrors['departmentId']"
+              [(ngModel)]="form.departmentId">
+              <option [value]="0" disabled>Select department</option>
+              @for (dept of departments(); track dept.departmentId) {
+                <option [value]="dept.departmentId">{{ dept.departmentName }}</option>
+              }
+            </select>
+            @if (formErrors['departmentId']) {
+              <span class="form-error">{{ formErrors['departmentId'] }}</span>
+            }
+          </div>
+          <div class="form-group">
+            <label class="form-label">Status</label>
+            <select class="form-control" [(ngModel)]="form.status">
+              <option value="Active">Active</option>
+              <option value="Inactive">Inactive</option>
+            </select>
+          </div>
+        </div>
+      </div>
+
+      <div class="modal-footer">
+        <button class="btn btn-secondary" (click)="closeModal()" [disabled]="saving()">Cancel</button>
+        <button class="btn btn-primary" (click)="save()" [disabled]="saving()">
+          @if (saving()) {
+            <span class="btn-spinner"></span>
+            Saving...
+          } @else {
+            {{ modalMode() === 'add' ? 'Add Employee' : 'Save Changes' }}
+          }
+        </button>
+      </div>
+    </div>
+  </div>
+}
+
+<!-- Delete Confirm Modal -->
+@if (modalMode() === 'delete' && selectedEmployee()) {
+  <div class="modal-overlay" (click)="closeModal()">
+    <div class="modal modal-sm" (click)="$event.stopPropagation()">
+      <div class="modal-header">
+        <h3 class="modal-title">Delete Employee</h3>
+        <button class="btn-icon" (click)="closeModal()">
+          <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="currentColor" width="18" height="18">
+            <path d="M19 6.41L17.59 5 12 10.59 6.41 5 5 6.41 10.59 12 5 17.59 6.41 19 12 13.41 17.59 19 19 17.59 13.41 12z"/>
+          </svg>
+        </button>
+      </div>
+      <div class="modal-body">
+        <div class="delete-warning">
+          <div class="delete-icon">
+            <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="currentColor" width="28" height="28">
+              <path d="M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm1 15h-2v-2h2v2zm0-4h-2V7h2v6z"/>
+            </svg>
+          </div>
+          <p>Are you sure you want to delete <strong>{{ selectedEmployee()!.firstName }} {{ selectedEmployee()!.lastName }}</strong>? This action cannot be undone.</p>
+        </div>
+      </div>
+      <div class="modal-footer">
+        <button class="btn btn-secondary" (click)="closeModal()" [disabled]="saving()">Cancel</button>
+        <button class="btn btn-danger" (click)="confirmDelete()" [disabled]="saving()">
+          @if (saving()) {
+            <span class="btn-spinner btn-spinner-danger"></span>
+            Deleting...
+          } @else {
+            Delete Employee
+          }
+        </button>
+      </div>
+    </div>
+  </div>
+}

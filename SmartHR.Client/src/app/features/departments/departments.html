@@ -1,0 +1,210 @@
+<div class="page">
+  <!-- Page Header -->
+  <div class="page-header">
+    <div>
+      <h1 class="page-title">Departments</h1>
+      <p class="page-subtitle">Manage your organisational structure</p>
+    </div>
+    <button class="btn btn-primary" (click)="openAdd()">
+      <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="currentColor" width="18" height="18">
+        <path d="M19 13h-6v6h-2v-6H5v-2h6V5h2v6h6v2z"/>
+      </svg>
+      Add Department
+    </button>
+  </div>
+
+  <!-- Success / Error messages -->
+  @if (successMessage()) {
+    <div class="alert alert-success" style="margin-bottom: 16px;">
+      <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="currentColor" width="18" height="18" style="flex-shrink:0">
+        <path d="M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm-2 15-5-5 1.41-1.41L10 14.17l7.59-7.59L19 8l-9 9z"/>
+      </svg>
+      {{ successMessage() }}
+    </div>
+  }
+
+  @if (error()) {
+    <div class="alert alert-danger" style="margin-bottom: 16px;">
+      <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="currentColor" width="18" height="18" style="flex-shrink:0">
+        <path d="M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm1 15h-2v-2h2v2zm0-4h-2V7h2v6z"/>
+      </svg>
+      {{ error() }}
+    </div>
+  }
+
+  <!-- Search + count row -->
+  <div class="card" style="padding: 16px 20px; margin-bottom: 16px;">
+    <div class="toolbar">
+      <div class="search-wrap">
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="currentColor" width="16" height="16">
+          <path d="M15.5 14h-.79l-.28-.27C15.41 12.59 16 11.11 16 9.5 16 5.91 13.09 3 9.5 3S3 5.91 3 9.5 5.91 16 9.5 16c1.61 0 3.09-.59 4.23-1.57l.27.28v.79l5 4.99L20.49 19l-4.99-5zm-6 0C7.01 14 5 11.99 5 9.5S7.01 5 9.5 5 14 7.01 14 9.5 11.99 14 9.5 14z"/>
+        </svg>
+        <input
+          type="text"
+          class="form-control search-input"
+          placeholder="Search departments..."
+          [ngModel]="searchQuery()"
+          (ngModelChange)="searchQuery.set($event)"
+        />
+      </div>
+      <span class="count-badge">{{ departments().length }} total</span>
+    </div>
+  </div>
+
+  <!-- Content -->
+  @if (loading()) {
+    <div class="spinner-wrap">
+      <div class="spinner"></div>
+    </div>
+  } @else if (filteredDepartments().length === 0) {
+    <div class="card">
+      <div class="empty-state">
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="currentColor" width="48" height="48">
+          <path d="M12 7V3H2v18h20V7H12zM6 19H4v-2h2v2zm0-4H4v-2h2v2zm0-4H4V9h2v2zm0-4H4V5h2v2zm4 12H8v-2h2v2zm0-4H8v-2h2v2zm0-4H8V9h2v2zm0-4H8V5h2v2zm10 12h-8v-2h2v-2h-2v-2h2v-2h-2V9h8v10zm-2-8h-2v2h2v-2zm0 4h-2v2h2v-2z"/>
+        </svg>
+        @if (departments().length === 0) {
+          <p>No departments yet. Click <strong>Add Department</strong> to get started.</p>
+        } @else {
+          <p>No departments match your search.</p>
+        }
+      </div>
+    </div>
+  } @else {
+    <!-- Cards grid -->
+    <div class="dept-grid">
+      @for (dept of filteredDepartments(); track dept.departmentId) {
+        <div class="dept-card">
+          <div class="dept-card-header">
+            <div class="dept-icon">
+              <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="currentColor" width="22" height="22">
+                <path d="M12 7V3H2v18h20V7H12zM6 19H4v-2h2v2zm0-4H4v-2h2v2zm0-4H4V9h2v2zm0-4H4V5h2v2zm4 12H8v-2h2v2zm0-4H8v-2h2v2zm0-4H8V9h2v2zm0-4H8V5h2v2zm10 12h-8v-2h2v-2h-2v-2h2v-2h-2V9h8v10zm-2-8h-2v2h2v-2zm0 4h-2v2h2v-2z"/>
+              </svg>
+            </div>
+            <div class="dept-actions">
+              <button class="btn-icon" (click)="openEdit(dept)" title="Edit department">
+                <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="currentColor" width="16" height="16">
+                  <path d="M3 17.25V21h3.75L17.81 9.94l-3.75-3.75L3 17.25zM20.71 7.04c.39-.39.39-1.02 0-1.41l-2.34-2.34c-.39-.39-1.02-.39-1.41 0l-1.83 1.83 3.75 3.75 1.83-1.83z"/>
+                </svg>
+              </button>
+              <button class="btn-icon danger" (click)="openDelete(dept)" title="Delete department">
+                <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="currentColor" width="16" height="16">
+                  <path d="M6 19c0 1.1.9 2 2 2h8c1.1 0 2-.9 2-2V7H6v12zM19 4h-3.5l-1-1h-5l-1 1H5v2h14V4z"/>
+                </svg>
+              </button>
+            </div>
+          </div>
+
+          <div class="dept-card-body">
+            <h3 class="dept-name">{{ dept.departmentName }}</h3>
+            @if (dept.description) {
+              <p class="dept-desc">{{ dept.description }}</p>
+            } @else {
+              <p class="dept-desc dept-desc-empty">No description</p>
+            }
+          </div>
+
+          <div class="dept-card-footer">
+            <span class="dept-id">ID: {{ dept.departmentId }}</span>
+          </div>
+        </div>
+      }
+    </div>
+  }
+</div>
+
+<!-- Add / Edit Modal -->
+@if (modalMode() === 'add' || modalMode() === 'edit') {
+  <div class="modal-overlay" (click)="closeModal()">
+    <div class="modal" (click)="$event.stopPropagation()">
+      <div class="modal-header">
+        <h3 class="modal-title">{{ modalMode() === 'add' ? 'Add Department' : 'Edit Department' }}</h3>
+        <button class="btn-icon" (click)="closeModal()">
+          <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="currentColor" width="18" height="18">
+            <path d="M19 6.41L17.59 5 12 10.59 6.41 5 5 6.41 10.59 12 5 17.59 6.41 19 12 13.41 17.59 19 19 17.59 13.41 12z"/>
+          </svg>
+        </button>
+      </div>
+
+      <div class="modal-body">
+        <div class="form-group">
+          <label class="form-label">Department Name <span class="required">*</span></label>
+          <input
+            type="text"
+            class="form-control"
+            [class.is-invalid]="formErrors['departmentName']"
+            [(ngModel)]="form.departmentName"
+            placeholder="e.g. Engineering"
+            autofocus
+          />
+          @if (formErrors['departmentName']) {
+            <span class="form-error">{{ formErrors['departmentName'] }}</span>
+          }
+        </div>
+
+        <div class="form-group">
+          <label class="form-label">Description</label>
+          <textarea
+            class="form-control"
+            [(ngModel)]="form.description"
+            placeholder="Brief description of this department..."
+            rows="3"
+            style="resize: vertical;"
+          ></textarea>
+        </div>
+      </div>
+
+      <div class="modal-footer">
+        <button class="btn btn-secondary" (click)="closeModal()" [disabled]="saving()">Cancel</button>
+        <button class="btn btn-primary" (click)="save()" [disabled]="saving()">
+          @if (saving()) {
+            <span class="btn-spinner"></span>
+            Saving...
+          } @else {
+            {{ modalMode() === 'add' ? 'Add Department' : 'Save Changes' }}
+          }
+        </button>
+      </div>
+    </div>
+  </div>
+}
+
+<!-- Delete Confirm Modal -->
+@if (modalMode() === 'delete' && selectedDepartment()) {
+  <div class="modal-overlay" (click)="closeModal()">
+    <div class="modal modal-sm" (click)="$event.stopPropagation()">
+      <div class="modal-header">
+        <h3 class="modal-title">Delete Department</h3>
+        <button class="btn-icon" (click)="closeModal()">
+          <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="currentColor" width="18" height="18">
+            <path d="M19 6.41L17.59 5 12 10.59 6.41 5 5 6.41 10.59 12 5 17.59 6.41 19 12 13.41 17.59 19 19 17.59 13.41 12z"/>
+          </svg>
+        </button>
+      </div>
+      <div class="modal-body">
+        <div class="delete-warning">
+          <div class="delete-icon">
+            <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="currentColor" width="28" height="28">
+              <path d="M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm1 15h-2v-2h2v2zm0-4h-2V7h2v6z"/>
+            </svg>
+          </div>
+          <p>
+            Are you sure you want to delete
+            <strong>{{ selectedDepartment()!.departmentName }}</strong>?
+            Employees assigned to this department may be affected.
+          </p>
+        </div>
+      </div>
+      <div class="modal-footer">
+        <button class="btn btn-secondary" (click)="closeModal()" [disabled]="saving()">Cancel</button>
+        <button class="btn btn-danger" (click)="confirmDelete()" [disabled]="saving()">
+          @if (saving()) {
+            <span class="btn-spinner btn-spinner-danger"></span>
+            Deleting...
+          } @else {
+            Delete Department
+          }
+        </button>
+      </div>
+    </div>
+  </div>
+}

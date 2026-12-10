@@ -1,0 +1,172 @@
+<div class="page">
+  <div class="page-header">
+    <div>
+      <h1 class="page-title">Dashboard</h1>
+      <p class="page-subtitle">Overview of your workforce</p>
+    </div>
+    <button class="btn btn-secondary" (click)="refresh()" [disabled]="loading()">
+      <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="currentColor" width="16" height="16">
+        <path d="M17.65 6.35C16.2 4.9 14.21 4 12 4c-4.42 0-7.99 3.58-7.99 8s3.57 8 7.99 8c3.73 0 6.84-2.55 7.73-6h-2.08c-.82 2.33-3.04 4-5.65 4-3.31 0-6-2.69-6-6s2.69-6 6-6c1.66 0 3.14.69 4.22 1.78L13 11h7V4l-2.35 2.35z"/>
+      </svg>
+      Refresh
+    </button>
+  </div>
+
+  @if (loading()) {
+    <div class="spinner-wrap">
+      <div class="spinner"></div>
+    </div>
+  } @else if (error()) {
+    <div class="alert alert-danger">
+      <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="currentColor" width="18" height="18" style="flex-shrink:0">
+        <path d="M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm1 15h-2v-2h2v2zm0-4h-2V7h2v6z"/>
+      </svg>
+      {{ error() }}
+    </div>
+  } @else {
+    <!-- Stat Cards -->
+    <div class="stats-grid">
+      <div class="stat-card stat-blue">
+        <div class="stat-icon">
+          <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="currentColor" width="24" height="24">
+            <path d="M16 11c1.66 0 2.99-1.34 2.99-3S17.66 5 16 5c-1.66 0-3 1.34-3 3s1.34 3 3 3zm-8 0c1.66 0 2.99-1.34 2.99-3S9.66 5 8 5C6.34 5 5 6.34 5 8s1.34 3 3 3zm0 2c-2.33 0-7 1.17-7 3.5V19h14v-2.5c0-2.33-4.67-3.5-7-3.5zm8 0c-.29 0-.62.02-.97.05 1.16.84 1.97 1.97 1.97 3.45V19h6v-2.5c0-2.33-4.67-3.5-7-3.5z"/>
+          </svg>
+        </div>
+        <div class="stat-content">
+          <span class="stat-value">{{ totalEmployees() }}</span>
+          <span class="stat-label">Total Employees</span>
+        </div>
+        <a routerLink="/employees" class="stat-link">View all →</a>
+      </div>
+
+      <div class="stat-card stat-navy">
+        <div class="stat-icon">
+          <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="currentColor" width="24" height="24">
+            <path d="M12 7V3H2v18h20V7H12zM6 19H4v-2h2v2zm0-4H4v-2h2v2zm0-4H4V9h2v2zm0-4H4V5h2v2zm4 12H8v-2h2v2zm0-4H8v-2h2v2zm0-4H8V9h2v2zm0-4H8V5h2v2zm10 12h-8v-2h2v-2h-2v-2h2v-2h-2V9h8v10zm-2-8h-2v2h2v-2zm0 4h-2v2h2v-2z"/>
+          </svg>
+        </div>
+        <div class="stat-content">
+          <span class="stat-value">{{ totalDepartments() }}</span>
+          <span class="stat-label">Departments</span>
+        </div>
+        <a routerLink="/departments" class="stat-link">View all →</a>
+      </div>
+
+      <div class="stat-card stat-green">
+        <div class="stat-icon">
+          <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="currentColor" width="24" height="24">
+            <path d="M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm-2 15-5-5 1.41-1.41L10 14.17l7.59-7.59L19 8l-9 9z"/>
+          </svg>
+        </div>
+        <div class="stat-content">
+          <span class="stat-value">{{ activeEmployees() }}</span>
+          <span class="stat-label">Active Employees</span>
+        </div>
+        <div class="stat-pct">
+          @if (totalEmployees() > 0) {
+            {{ (activeEmployees() / totalEmployees() * 100) | number:'1.0-0' }}% of total
+          }
+        </div>
+      </div>
+
+      <div class="stat-card stat-red">
+        <div class="stat-icon">
+          <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="currentColor" width="24" height="24">
+            <path d="M12 2C6.47 2 2 6.47 2 12s4.47 10 10 10 10-4.47 10-10S17.53 2 12 2zm5 13.59L15.59 17 12 13.41 8.41 17 7 15.59 10.59 12 7 8.41 8.41 7 12 10.59 15.59 7 17 8.41 13.41 12 17 15.59z"/>
+          </svg>
+        </div>
+        <div class="stat-content">
+          <span class="stat-value">{{ inactiveEmployees() }}</span>
+          <span class="stat-label">Inactive Employees</span>
+        </div>
+        <div class="stat-pct">
+          @if (totalEmployees() > 0) {
+            {{ (inactiveEmployees() / totalEmployees() * 100) | number:'1.0-0' }}% of total
+          }
+        </div>
+      </div>
+    </div>
+
+    <!-- Recent Employees -->
+    <div class="card" style="margin-top: 28px;">
+      <div class="section-header">
+        <h3 class="section-title">Recent Employees</h3>
+        <a routerLink="/employees" class="btn btn-secondary btn-sm">View all</a>
+      </div>
+
+      @if (recentEmployees().length === 0) {
+        <div class="empty-state">
+          <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="currentColor" width="40" height="40">
+            <path d="M16 11c1.66 0 2.99-1.34 2.99-3S17.66 5 16 5c-1.66 0-3 1.34-3 3s1.34 3 3 3zm-8 0c1.66 0 2.99-1.34 2.99-3S9.66 5 8 5C6.34 5 5 6.34 5 8s1.34 3 3 3zm0 2c-2.33 0-7 1.17-7 3.5V19h14v-2.5c0-2.33-4.67-3.5-7-3.5zm8 0c-.29 0-.62.02-.97.05 1.16.84 1.97 1.97 1.97 3.45V19h6v-2.5c0-2.33-4.67-3.5-7-3.5z"/>
+          </svg>
+          <p>No employees yet. Add your first employee to get started.</p>
+        </div>
+      } @else {
+        <table class="data-table">
+          <thead>
+            <tr>
+              <th>Name</th>
+              <th>Email</th>
+              <th>Department</th>
+              <th>Status</th>
+            </tr>
+          </thead>
+          <tbody>
+            @for (emp of recentEmployees(); track emp.employeeId) {
+              <tr>
+                <td>
+                  <div class="employee-name">
+                    <div class="avatar">{{ emp.firstName.charAt(0) }}{{ emp.lastName.charAt(0) }}</div>
+                    {{ emp.firstName }} {{ emp.lastName }}
+                  </div>
+                </td>
+                <td class="text-muted">{{ emp.email }}</td>
+                <td>{{ getDepartmentName(emp.departmentId) }}</td>
+                <td>
+                  <span class="badge" [class.badge-success]="emp.status === 'Active'" [class.badge-danger]="emp.status !== 'Active'">
+                    {{ emp.status }}
+                  </span>
+                </td>
+              </tr>
+            }
+          </tbody>
+        </table>
+      }
+    </div>
+
+    <!-- Departments Summary -->
+    <div class="card" style="margin-top: 20px;">
+      <div class="section-header">
+        <h3 class="section-title">Departments</h3>
+        <a routerLink="/departments" class="btn btn-secondary btn-sm">Manage</a>
+      </div>
+
+      @if (departments().length === 0) {
+        <div class="empty-state">
+          <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="currentColor" width="40" height="40">
+            <path d="M12 7V3H2v18h20V7H12z"/>
+          </svg>
+          <p>No departments yet.</p>
+        </div>
+      } @else {
+        <div class="dept-grid">
+          @for (dept of departments(); track dept.departmentId) {
+            <div class="dept-card">
+              <div class="dept-icon">
+                <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="currentColor" width="20" height="20">
+                  <path d="M12 7V3H2v18h20V7H12zM6 19H4v-2h2v2zm0-4H4v-2h2v2zm0-4H4V9h2v2zm0-4H4V5h2v2zm4 12H8v-2h2v2zm0-4H8v-2h2v2zm0-4H8V9h2v2zm0-4H8V5h2v2zm10 12h-8v-2h2v-2h-2v-2h2v-2h-2V9h8v10zm-2-8h-2v2h2v-2zm0 4h-2v2h2v-2z"/>
+                </svg>
+              </div>
+              <div class="dept-info">
+                <span class="dept-name">{{ dept.departmentName }}</span>
+                @if (dept.description) {
+                  <span class="dept-desc">{{ dept.description }}</span>
+                }
+              </div>
+            </div>
+          }
+        </div>
+      }
+    </div>
+  }
+</div>

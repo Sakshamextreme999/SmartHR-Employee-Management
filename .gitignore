@@ -1,0 +1,30 @@
+# .NET
+**/bin/
+**/obj/
+.vs/
+*.user
+*.suo
+
+# Angular
+**/node_modules/
+**/dist/
+**/.angular/
+
+# Secrets
+.env
+.env.*
+!.env.example
+**/appsettings.Development.json
+**/secrets.json
+
+# Generated files
+*.log
+SmartHR.Client/build_out.txt
+
+# Git backup
+SmartHR.Client.git-backup/
+
+# Build output files
+build_error.txt
+build_output.txt
+**/build_out.txt

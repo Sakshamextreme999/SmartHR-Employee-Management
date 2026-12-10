@@ -1,0 +1,6 @@
+@SmartHR.API_HostAddress = http://localhost:5188
+
+GET {{SmartHR.API_HostAddress}}/weatherforecast/
+Accept: application/json
+
+###
