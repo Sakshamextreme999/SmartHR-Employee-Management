@@ -2,12 +2,10 @@
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.EntityFrameworkCore;
-using Microsoft.IdentityModel.Tokens;
 using SmartHR.API.Data;
 using SmartHR.API.DTOs;
-using System.IdentityModel.Tokens.Jwt;
+using SmartHR.API.Services;
 using System.Security.Claims;
-using System.Text;
 
 namespace SmartHR.API.Controllers;
 
@@ -16,22 +14,24 @@ namespace SmartHR.API.Controllers;
 public class AuthController : ControllerBase
 {
     private readonly AppDbContext _context;
-    private readonly IConfiguration _configuration;
+    private readonly AuthTokenService _tokenService;
 
     public AuthController(
         AppDbContext context,
-        IConfiguration configuration)
+        AuthTokenService tokenService)
     {
         _context = context;
-        _configuration = configuration;
+        _tokenService = tokenService;
     }
 
     [AllowAnonymous]
     [HttpPost("login")]
     public async Task<IActionResult> Login(LoginRequest request)
     {
+        var email = request.Email.Trim();
+
         var admin = await _context.Admins
-            .FirstOrDefaultAsync(a => a.Email == request.Email);
+            .FirstOrDefaultAsync(a => a.Email == email);
 
         if (admin == null ||
             !BCrypt.Net.BCrypt.Verify(request.Password, admin.PasswordHash))
@@ -42,13 +42,17 @@ public class AuthController : ControllerBase
             });
         }
 
-        var key = _configuration["Jwt:Key"];
-        var issuer = _configuration["Jwt:Issuer"];
-        var audience = _configuration["Jwt:Audience"];
+        if (!admin.IsActive)
+        {
+            return Unauthorized(new
+            {
+                message = "This account is inactive. Contact a Super Admin."
+            });
+        }
 
-        if (string.IsNullOrWhiteSpace(key) ||
-            string.IsNullOrWhiteSpace(issuer) ||
-            string.IsNullOrWhiteSpace(audience))
+        var token = _tokenService.CreateToken(admin);
+
+        if (token is null)
         {
             return StatusCode(500, new
             {
@@ -56,32 +60,142 @@ public class AuthController : ControllerBase
             });
         }
 
-        var securityKey = new SymmetricSecurityKey(
-            Convert.FromBase64String(key));
+        admin.LastLoginAt = DateTime.UtcNow;
+        await _context.SaveChangesAsync();
 
-        var credentials = new SigningCredentials(
-            securityKey,
-            SecurityAlgorithms.HmacSha256);
-
-        var claims = new[]
-        {
-            new Claim(ClaimTypes.NameIdentifier, admin.AdminId.ToString()),
-            new Claim(ClaimTypes.Email, admin.Email)
-        };
-
-        var token = new JwtSecurityToken(
-            issuer: issuer,
-            audience: audience,
-            claims: claims,
-            expires: DateTime.UtcNow.AddHours(1),
-            signingCredentials: credentials
-        );
+        Response.Headers.CacheControl = "no-store";
 
         return Ok(new
         {
-            message = "Login successful.",
+            message = admin.MustChangePassword
+                ? "Login successful. You must change your temporary password."
+                : "Login successful.",
             email = admin.Email,
-            token = new JwtSecurityTokenHandler().WriteToken(token)
+            token = token,
+            role = admin.Role,
+            fullName = string.IsNullOrWhiteSpace(admin.FullName)
+                ? admin.Email
+                : admin.FullName,
+            adminId = admin.AdminId,
+            mustChangePassword = admin.MustChangePassword
+        });
+    }
+
+    /// <summary>
+    /// Secure self-service password change. Works even while the temporary
+    /// password change is mandatory; clears the flag and revokes every
+    /// previously issued token by bumping TokenVersion.
+    /// </summary>
+    [Authorize]
+    [HttpPost("change-password")]
+    public async Task<IActionResult> ChangePassword(
+        ChangePasswordRequest request)
+    {
+        var adminIdValue = User.FindFirstValue(ClaimTypes.NameIdentifier);
+
+        if (!int.TryParse(adminIdValue, out var adminId))
+        {
+            return Unauthorized(new { message = "Invalid session." });
+        }
+
+        var admin = await _context.Admins
+            .FirstOrDefaultAsync(a => a.AdminId == adminId);
+
+        if (admin == null || !admin.IsActive)
+        {
+            return Unauthorized(new { message = "Account is unavailable." });
+        }
+
+        if (!BCrypt.Net.BCrypt.Verify(
+                request.CurrentPassword, admin.PasswordHash))
+        {
+            return BadRequest(new
+            {
+                message = "The current password is incorrect."
+            });
+        }
+
+        var newPassword = request.NewPassword;
+
+        if (newPassword.Length < 8)
+        {
+            return BadRequest(new
+            {
+                message = "Password must be at least 8 characters."
+            });
+        }
+
+        if (string.Equals(newPassword, request.CurrentPassword,
+                StringComparison.Ordinal))
+        {
+            return BadRequest(new
+            {
+                message = "The new password must be different from the current password."
+            });
+        }
+
+        admin.PasswordHash = BCrypt.Net.BCrypt.HashPassword(newPassword);
+        admin.MustChangePassword = false;
+        admin.TokenVersion++;
+
+        await _context.SaveChangesAsync();
+
+        var token = _tokenService.CreateToken(admin);
+
+        if (token is null)
+        {
+            return StatusCode(500, new
+            {
+                message = "JWT configuration is missing."
+            });
+        }
+
+        Response.Headers.CacheControl = "no-store";
+
+        return Ok(new
+        {
+            message = "Password changed successfully.",
+            token = token,
+            mustChangePassword = false
+        });
+    }
+
+    [Authorize]
+    [HttpGet("me")]
+    public async Task<IActionResult> GetCurrentUser()
+    {
+        var adminIdValue = User.FindFirstValue(ClaimTypes.NameIdentifier);
+
+        if (!int.TryParse(adminIdValue, out var adminId))
+        {
+            return Unauthorized(new
+            {
+                message = "Invalid session."
+            });
+        }
+
+        var admin = await _context.Admins
+            .AsNoTracking()
+            .FirstOrDefaultAsync(a => a.AdminId == adminId);
+
+        if (admin == null || !admin.IsActive)
+        {
+            return Unauthorized(new
+            {
+                message = "Account is unavailable."
+            });
+        }
+
+        return Ok(new
+        {
+            adminId = admin.AdminId,
+            email = admin.Email,
+            fullName = string.IsNullOrWhiteSpace(admin.FullName)
+                ? admin.Email
+                : admin.FullName,
+            role = admin.Role,
+            isActive = admin.IsActive,
+            mustChangePassword = admin.MustChangePassword
         });
     }
 }

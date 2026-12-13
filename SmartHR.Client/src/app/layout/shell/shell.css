@@ -6,7 +6,13 @@
 
 .main-content {
   flex: 1;
-  margin-left: 260px;
+  margin-left: 252px;
   min-height: 100vh;
   overflow-x: hidden;
+}
+
+@media (max-width: 768px) {
+  .main-content {
+    margin-left: 0;
+  }
 }

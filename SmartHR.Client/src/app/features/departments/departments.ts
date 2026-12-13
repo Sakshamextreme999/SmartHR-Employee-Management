@@ -1,8 +1,12 @@
 import { Component, OnInit, signal, computed } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
+import { forkJoin } from 'rxjs';
 import { DepartmentService } from '../../core/services/department.service';
+import { EmployeeService } from '../../core/services/employee.service';
+import { AuthService } from '../../core/services/auth.service';
 import { Department, DepartmentCreate } from '../../core/models/department.model';
+import { Employee } from '../../core/models/employee.model';
 
 type ModalMode = 'add' | 'edit' | 'delete' | null;
 
@@ -14,43 +18,63 @@ type ModalMode = 'add' | 'edit' | 'delete' | null;
 })
 export class Departments implements OnInit {
   departments = signal<Department[]>([]);
+  employees   = signal<Employee[]>([]);
 
-  loading = signal(true);
-  saving = signal(false);
-  error = signal('');
+  loading        = signal(true);
+  saving         = signal(false);
+  error          = signal('');
   successMessage = signal('');
 
   searchQuery = signal('');
 
-  modalMode = signal<ModalMode>(null);
-  selectedDepartment = signal<Department | null>(null);
+  modalMode           = signal<ModalMode>(null);
+  selectedDepartment  = signal<Department | null>(null);
 
   form: DepartmentCreate = this.emptyForm();
   formErrors: Partial<Record<keyof DepartmentCreate, string>> = {};
 
   filteredDepartments = computed(() => {
-    const query = this.searchQuery().toLowerCase();
-    if (!query) return this.departments();
+    const q = this.searchQuery().toLowerCase();
+    if (!q) return this.departments();
     return this.departments().filter(
       (d) =>
-        d.departmentName.toLowerCase().includes(query) ||
-        (d.description ?? '').toLowerCase().includes(query),
+        d.departmentName.toLowerCase().includes(q) ||
+        (d.description ?? '').toLowerCase().includes(q),
     );
   });
 
-  constructor(private departmentService: DepartmentService) {}
+  /** Stats bar: unassigned employees (no matching department) */
+  get unassignedCount(): number {
+    const depts = this.departments();
+    return this.employees().filter(
+      (e) => !depts.some((d) => d.departmentId === e.departmentId)
+    ).length;
+  }
+
+  /** Array used to render skeleton cards */
+  readonly skeletonCards = [1, 2, 3, 4, 5, 6];
+
+  constructor(
+    private departmentService: DepartmentService,
+    private employeeService: EmployeeService,
+    private authService: AuthService,
+  ) {}
 
   ngOnInit(): void {
     this.loadAll();
   }
 
-  private loadAll(): void {
+  loadAll(): void {
     this.loading.set(true);
     this.error.set('');
 
-    this.departmentService.getAll().subscribe({
-      next: (depts) => {
-        this.departments.set(depts);
+    forkJoin({
+      departments: this.departmentService.getAll(),
+      employees:   this.employeeService.getAll(),
+    }).subscribe({
+      next: ({ departments, employees }) => {
+        this.departments.set(departments);
+        this.employees.set(employees);
         this.loading.set(false);
       },
       error: () => {
@@ -60,28 +84,40 @@ export class Departments implements OnInit {
     });
   }
 
-  /* ---- Modal helpers ---- */
+  /** Count employees belonging to a department */
+  employeeCount(deptId: number): number {
+    return this.employees().filter((e) => e.departmentId === deptId).length;
+  }
+
+  /* ---- Modals ---- */
+  get isSuperAdmin(): boolean {
+    return this.authService.isSuperAdmin();
+  }
+
   openAdd(): void {
+    if (this.isSuperAdmin) return;
     this.form = this.emptyForm();
     this.formErrors = {};
     this.successMessage.set('');
+    this.error.set('');
     this.modalMode.set('add');
   }
 
   openEdit(dept: Department): void {
-    this.form = {
-      departmentName: dept.departmentName,
-      description: dept.description ?? '',
-    };
+    if (this.isSuperAdmin) return;
+    this.form = { departmentName: dept.departmentName, description: dept.description ?? '' };
     this.formErrors = {};
     this.successMessage.set('');
+    this.error.set('');
     this.selectedDepartment.set(dept);
     this.modalMode.set('edit');
   }
 
   openDelete(dept: Department): void {
+    if (this.isSuperAdmin) return;
     this.selectedDepartment.set(dept);
     this.successMessage.set('');
+    this.error.set('');
     this.modalMode.set('delete');
   }
 
@@ -103,13 +139,10 @@ export class Departments implements OnInit {
   /* ---- Save ---- */
   save(): void {
     if (!this.validate()) return;
-
     this.saving.set(true);
     this.error.set('');
 
-    const mode = this.modalMode();
-
-    if (mode === 'add') {
+    if (this.modalMode() === 'add') {
       this.departmentService.create(this.form).subscribe({
         next: (created) => {
           this.departments.update((list) => [...list, created]);
@@ -122,15 +155,13 @@ export class Departments implements OnInit {
           this.error.set(err.error?.message ?? 'Failed to add department.');
         },
       });
-    } else if (mode === 'edit') {
+    } else if (this.modalMode() === 'edit') {
       const dept = this.selectedDepartment()!;
       this.departmentService.update(dept.departmentId, this.form).subscribe({
         next: () => {
           this.departments.update((list) =>
             list.map((d) =>
-              d.departmentId === dept.departmentId
-                ? { ...d, ...this.form }
-                : d,
+              d.departmentId === dept.departmentId ? { ...d, ...this.form } : d,
             ),
           );
           this.saving.set(false);
@@ -149,8 +180,8 @@ export class Departments implements OnInit {
   confirmDelete(): void {
     const dept = this.selectedDepartment();
     if (!dept) return;
-
     this.saving.set(true);
+
     this.departmentService.delete(dept.departmentId).subscribe({
       next: () => {
         this.departments.update((list) =>

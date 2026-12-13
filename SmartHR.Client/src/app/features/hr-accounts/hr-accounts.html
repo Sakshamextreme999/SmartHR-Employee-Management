@@ -1,0 +1,465 @@
+<div class="page">
+
+  <!-- Page Header -->
+  <div class="page-header">
+    <div>
+      <div class="title-row">
+        <h1 class="page-title">HR Accounts</h1>
+        <span class="role-pill">SuperAdmin only</span>
+      </div>
+      <p class="page-subtitle">
+        {{ accounts().length }} account{{ accounts().length === 1 ? '' : 's' }}
+        &nbsp;·&nbsp; {{ activeCount() }} active
+        &nbsp;·&nbsp; {{ totalEmployeeAssignments() }} assigned employee{{ totalEmployeeAssignments() === 1 ? '' : 's' }}
+      </p>
+    </div>
+    <button class="btn btn-primary" (click)="openAdd()">
+      <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="currentColor" width="17" height="17">
+        <path d="M19 13h-6v6h-2v-6H5v-2h6V5h2v6h6v2z"/>
+      </svg>
+      Add HR Account
+    </button>
+  </div>
+
+  <!-- Toast notifications -->
+  @if (successMessage()) {
+    <div class="toast toast-success">
+      <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="currentColor" width="18" height="18" style="flex-shrink:0">
+        <path d="M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm-2 15-5-5 1.41-1.41L10 14.17l7.59-7.59L19 8l-9 9z"/>
+      </svg>
+      {{ successMessage() }}
+    </div>
+  }
+
+  @if (error() && !modalMode()) {
+    <div class="alert alert-danger" style="margin-bottom:16px">
+      <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="currentColor" width="18" height="18" style="flex-shrink:0">
+        <path d="M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm1 15h-2v-2h2v2zm0-4h-2V7h2v6z"/>
+      </svg>
+      {{ error() }}
+      <button class="btn btn-secondary btn-sm" (click)="loadAccounts()" style="margin-left:12px">Retry</button>
+    </div>
+  }
+
+  <!-- Toolbar -->
+  <div class="card toolbar-card">
+    <div class="toolbar">
+      <div class="search-wrap">
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="currentColor" width="16" height="16">
+          <path d="M15.5 14h-.79l-.28-.27C15.41 12.59 16 11.11 16 9.5 16 5.91 13.09 3 9.5 3S3 5.91 3 9.5 5.91 16 9.5 16c1.61 0 3.09-.59 4.23-1.57l.27.28v.79l5 4.99L20.49 19l-4.99-5zm-6 0C7.01 14 5 11.99 5 9.5S7.01 5 9.5 5 14 7.01 14 9.5 11.99 14 9.5 14z"/>
+        </svg>
+        <input type="text" class="form-control search-input"
+          placeholder="Search by name or email…"
+          [ngModel]="searchQuery()" (ngModelChange)="searchQuery.set($event)" />
+      </div>
+
+      <select class="form-control filter-select"
+        [ngModel]="statusFilter()" (ngModelChange)="statusFilter.set($event)">
+        <option value="">All Statuses</option>
+        <option value="active">Active ({{ activeCount() }})</option>
+        <option value="inactive">Inactive ({{ inactiveCount() }})</option>
+      </select>
+
+      @if (hasFilters) {
+        <button class="btn btn-secondary" (click)="clearFilters()">Clear</button>
+      }
+    </div>
+  </div>
+
+  <!-- Table -->
+  <div class="card">
+    @if (loading()) {
+      <div class="table-responsive">
+        <table class="data-table">
+          <thead>
+            <tr>
+              <th>HR Manager</th>
+              <th>Email</th>
+              <th>Employees</th>
+              <th>Last Login</th>
+              <th>Created</th>
+              <th>Status</th>
+              <th class="th-actions">Actions</th>
+            </tr>
+          </thead>
+          <tbody>
+            @for (i of skeletonRows; track i) {
+              <tr class="skeleton-row">
+                <td>
+                  <div style="display:flex;align-items:center;gap:10px">
+                    <div class="skeleton-bar" style="width:34px;height:34px;border-radius:50%;flex-shrink:0"></div>
+                    <div style="display:flex;flex-direction:column;gap:6px;flex:1">
+                      <div class="skeleton-bar" style="width:120px"></div>
+                      <div class="skeleton-bar" style="width:50px;height:10px"></div>
+                    </div>
+                  </div>
+                </td>
+                <td><div class="skeleton-bar" style="width:160px"></div></td>
+                <td><div class="skeleton-bar" style="width:40px"></div></td>
+                <td><div class="skeleton-bar" style="width:100px"></div></td>
+                <td><div class="skeleton-bar" style="width:90px"></div></td>
+                <td><div class="skeleton-bar" style="width:60px;border-radius:20px"></div></td>
+                <td>
+                  <div style="display:flex;gap:6px">
+                    <div class="skeleton-bar" style="width:28px;height:28px;border-radius:6px"></div>
+                    <div class="skeleton-bar" style="width:28px;height:28px;border-radius:6px"></div>
+                    <div class="skeleton-bar" style="width:28px;height:28px;border-radius:6px"></div>
+                  </div>
+                </td>
+              </tr>
+            }
+          </tbody>
+        </table>
+      </div>
+    } @else if (filteredAccounts().length === 0) {
+      <div class="empty-state">
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="currentColor" width="48" height="48">
+          <path d="M16 11c1.66 0 2.99-1.34 2.99-3S17.66 5 16 5c-1.66 0-3 1.34-3 3s1.34 3 3 3zm-8 0c1.66 0 2.99-1.34 2.99-3S9.66 5 8 5C6.34 5 5 6.34 5 8s1.34 3 3 3zm0 2c-2.33 0-7 1.17-7 3.5V19h14v-2.5c0-2.33-4.67-3.5-7-3.5zm8 0c-.29 0-.62.02-.97.05 1.16.84 1.97 1.97 1.97 3.45V19h6v-2.5c0-2.33-4.67-3.5-7-3.5z"/>
+        </svg>
+        @if (accounts().length === 0) {
+          <p>No HR accounts yet. Click <strong>Add HR Account</strong> to create the first one.</p>
+        } @else {
+          <p>No HR accounts match your filters.</p>
+          <button class="btn btn-secondary btn-sm" (click)="clearFilters()" style="margin-top:10px">Clear filters</button>
+        }
+      </div>
+    } @else {
+      <div class="table-responsive">
+        <table class="data-table">
+          <thead>
+            <tr>
+              <th>HR Manager</th>
+              <th>Email</th>
+              <th>Employees</th>
+              <th>Last Login</th>
+              <th>Created</th>
+              <th>Status</th>
+              <th class="th-actions">Actions</th>
+            </tr>
+          </thead>
+          <tbody>
+            @for (account of filteredAccounts(); track account.adminId) {
+              <tr>
+                <td>
+                  <div class="hr-cell">
+                    <div class="hr-avatar">{{ getInitials(account.fullName) }}</div>
+                    <div>
+                      <div class="hr-name">{{ account.fullName }}</div>
+                      <div class="hr-id">#{{ account.adminId }}</div>
+                    </div>
+                  </div>
+                </td>
+                <td>
+                  <div class="contact-cell">
+                    <div>{{ account.email }}</div>
+                    @if (account.mustChangePassword) {
+                      <span class="mini-flag">Temp password pending</span>
+                    }
+                  </div>
+                </td>
+                <td>
+                  <span class="count-chip" [title]="account.employeeCount + ' employee(s) assigned'">
+                    {{ account.employeeCount }}
+                  </span>
+                </td>
+                <td class="td-muted">
+                  {{ account.lastLoginAt ? (account.lastLoginAt | date:'mediumDate') : 'Never' }}
+                </td>
+                <td class="td-muted">{{ account.createdAt | date:'mediumDate' }}</td>
+                <td>
+                  <span class="badge" [class.badge-success]="account.isActive" [class.badge-danger]="!account.isActive">
+                    {{ account.isActive ? 'Active' : 'Inactive' }}
+                  </span>
+                </td>
+                <td>
+                  <div class="actions">
+                    <button class="btn-icon" (click)="openEdit(account)" title="Edit HR account">
+                      <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="currentColor" width="15" height="15">
+                        <path d="M3 17.25V21h3.75L17.81 9.94l-3.75-3.75L3 17.25zM20.71 7.04c.39-.39.39-1.02 0-1.41l-2.34-2.34c-.39-.39-1.02-.39-1.41 0l-1.83 1.83 3.75 3.75 1.83-1.83z"/>
+                      </svg>
+                    </button>
+                    <button class="btn-icon" (click)="openReset(account)" title="Reset password">
+                      <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="currentColor" width="15" height="15">
+                        <path d="M12.65 10C11.83 7.67 9.61 6 7 6c-3.31 0-6 2.69-6 6s2.69 6 6 6c2.61 0 4.83-1.67 5.65-4H17v4h4v-4h2v-4H12.65zM7 14c-1.1 0-2-.9-2-2s.9-2 2-2 2 .9 2 2-.9 2-2 2z"/>
+                      </svg>
+                    </button>
+                    <button class="btn-icon"
+                      [class.danger]="account.isActive"
+                      [class.activate]="!account.isActive"
+                      (click)="openStatus(account)"
+                      [title]="account.isActive ? 'Deactivate account' : 'Activate account'">
+                      <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="currentColor" width="15" height="15">
+                        <path d="M13 3h-2v10h2V3zm4.83 2.17l-1.42 1.42C17.99 7.86 19 9.81 19 12c0 3.87-3.13 7-7 7s-7-3.13-7-7c0-2.19 1.01-4.14 2.58-5.42L6.17 5.17C4.23 6.82 3 9.26 3 12c0 4.97 4.03 9 9 9s9-4.03 9-9c0-2.74-1.23-5.18-3.17-6.83z"/>
+                      </svg>
+                    </button>
+                  </div>
+                </td>
+              </tr>
+            }
+          </tbody>
+        </table>
+      </div>
+      <div class="table-footer">
+        Showing <strong>{{ filteredAccounts().length }}</strong> of <strong>{{ accounts().length }}</strong>
+        HR account{{ accounts().length === 1 ? '' : 's' }}
+      </div>
+    }
+  </div>
+
+</div>
+
+<!-- ── Add / Edit Modal ── -->
+@if (modalMode() === 'add' || modalMode() === 'edit') {
+  <div class="modal-overlay" (click)="closeModal()">
+    <div class="modal" (click)="$event.stopPropagation()">
+      <div class="modal-header">
+        <div>
+          <h3 class="modal-title">
+            {{ modalMode() === 'add' ? 'Add HR Account' : 'Edit HR Account' }}
+          </h3>
+          <p class="modal-subtitle">
+            {{ modalMode() === 'add'
+              ? 'Create a new HR manager account with restricted access.'
+              : 'Update the HR manager name or sign-in email.' }}
+          </p>
+        </div>
+        <button class="btn-icon" (click)="closeModal()" [disabled]="saving()">
+          <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="currentColor" width="18" height="18">
+            <path d="M19 6.41L17.59 5 12 10.59 6.41 5 5 6.41 10.59 12 5 17.59 6.41 19 12 13.41 17.59 19 19 17.59 13.41 12z"/>
+          </svg>
+        </button>
+      </div>
+
+      <div class="modal-body">
+        @if (error()) {
+          <div class="alert alert-danger">
+            <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="currentColor" width="16" height="16" style="flex-shrink:0">
+              <path d="M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm1 15h-2v-2h2v2zm0-4h-2V7h2v6z"/>
+            </svg>
+            {{ error() }}
+          </div>
+        }
+
+        <div class="form-group">
+          <label class="form-label">Full Name <span class="req">*</span></label>
+          <input type="text" class="form-control" [class.is-invalid]="formErrors['fullName']"
+            [(ngModel)]="form.fullName" placeholder="Jane Smith" />
+          @if (formErrors['fullName']) {
+            <span class="form-error">{{ formErrors['fullName'] }}</span>
+          }
+        </div>
+
+        <div class="form-group">
+          <label class="form-label">Email <span class="req">*</span></label>
+          <input type="email" class="form-control" [class.is-invalid]="formErrors['email']"
+            [(ngModel)]="form.email" placeholder="jane.smith@company.com" />
+          @if (formErrors['email']) {
+            <span class="form-error">{{ formErrors['email'] }}</span>
+          }
+        </div>
+
+        @if (modalMode() === 'add') {
+          <div class="form-group">
+            <label class="form-label">
+              Temporary Password <span class="optional">Optional</span>
+            </label>
+            <input type="text" class="form-control" [class.is-invalid]="formErrors['password']"
+              [(ngModel)]="form.password" placeholder="Leave blank to auto-generate"
+              autocomplete="new-password" />
+            @if (formErrors['password']) {
+              <span class="form-error">{{ formErrors['password'] }}</span>
+            } @else {
+              <span class="form-hint">
+                Leave blank and SmartHR will generate a strong password. It is shown once after creation.
+              </span>
+            }
+          </div>
+
+          <label class="checkbox-row">
+            <input type="checkbox" [(ngModel)]="form.isActive" />
+            <span>Account is active and can sign in immediately</span>
+          </label>
+        } @else {
+          <div class="info-note">
+            <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="currentColor" width="17" height="17" style="flex-shrink:0">
+              <path d="M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm1 15h-2v-6h2v6zm0-8h-2V7h2v2z"/>
+            </svg>
+            <span>
+              This account always keeps the <strong>HR</strong> role. Use
+              <strong>Reset Password</strong> to issue a new credential.
+            </span>
+          </div>
+        }
+      </div>
+
+      <div class="modal-footer">
+        <button class="btn btn-secondary" (click)="closeModal()" [disabled]="saving()">Cancel</button>
+        <button class="btn btn-primary" (click)="save()" [disabled]="saving()">
+          @if (saving()) { <span class="btn-spinner"></span> Saving… }
+          @else { {{ modalMode() === 'add' ? 'Create HR Account' : 'Save Changes' }} }
+        </button>
+      </div>
+    </div>
+  </div>
+}
+
+<!-- ── Status Confirm Modal ── -->
+@if (modalMode() === 'status' && selectedAccount()) {
+  <div class="modal-overlay" (click)="closeModal()">
+    <div class="modal modal-sm" (click)="$event.stopPropagation()">
+      <div class="modal-header">
+        <h3 class="modal-title">
+          {{ selectedAccount()!.isActive ? 'Deactivate HR Account' : 'Activate HR Account' }}
+        </h3>
+        <button class="btn-icon" (click)="closeModal()" [disabled]="saving()">
+          <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="currentColor" width="18" height="18">
+            <path d="M19 6.41L17.59 5 12 10.59 6.41 5 5 6.41 10.59 12 5 17.59 6.41 19 12 13.41 17.59 19 19 17.59 13.41 12z"/>
+          </svg>
+        </button>
+      </div>
+      <div class="modal-body">
+        <div class="status-warning" [class.activate-warning]="!selectedAccount()!.isActive">
+          <div class="status-icon" [class.activate-icon]="!selectedAccount()!.isActive">
+            <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="currentColor" width="24" height="24">
+              <path d="M13 3h-2v10h2V3zm4.83 2.17l-1.42 1.42C17.99 7.86 19 9.81 19 12c0 3.87-3.13 7-7 7s-7-3.13-7-7c0-2.19 1.01-4.14 2.58-5.42L6.17 5.17C4.23 6.82 3 9.26 3 12c0 4.97 4.03 9 9 9s9-4.03 9-9c0-2.74-1.23-5.18-3.17-6.83z"/>
+            </svg>
+          </div>
+          <div>
+            <p class="status-title">
+              {{ selectedAccount()!.isActive ? 'Are you sure?' : 'Restore access?' }}
+            </p>
+            <p class="status-body">
+              @if (selectedAccount()!.isActive) {
+                <strong>{{ selectedAccount()!.fullName }}</strong> will no longer be able to sign in.
+                Employee records assigned to this HR manager are preserved.
+              } @else {
+                <strong>{{ selectedAccount()!.fullName }}</strong> will be able to sign in again
+                with their existing password.
+              }
+            </p>
+          </div>
+        </div>
+      </div>
+      <div class="modal-footer">
+        <button class="btn btn-secondary" (click)="closeModal()" [disabled]="saving()">Cancel</button>
+        <button class="btn" [class.btn-danger]="selectedAccount()!.isActive"
+          [class.btn-primary]="!selectedAccount()!.isActive"
+          (click)="save()" [disabled]="saving()">
+          @if (saving()) {
+            <span class="btn-spinner" [class.btn-spinner-danger]="selectedAccount()!.isActive"></span>
+            Updating…
+          } @else {
+            {{ selectedAccount()!.isActive ? 'Deactivate Account' : 'Activate Account' }}
+          }
+        </button>
+      </div>
+    </div>
+  </div>
+}
+
+<!-- ── Reset Password Modal ── -->
+@if (modalMode() === 'reset' && selectedAccount()) {
+  <div class="modal-overlay" (click)="closeModal()">
+    <div class="modal" (click)="$event.stopPropagation()">
+      <div class="modal-header">
+        <div>
+          <h3 class="modal-title">Reset HR Password</h3>
+          <p class="modal-subtitle">
+            Issue a new password for {{ selectedAccount()!.fullName }}.
+          </p>
+        </div>
+        <button class="btn-icon" (click)="closeModal()" [disabled]="saving()">
+          <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="currentColor" width="18" height="18">
+            <path d="M19 6.41L17.59 5 12 10.59 6.41 5 5 6.41 10.59 12 5 17.59 6.41 19 12 13.41 17.59 19 19 17.59 13.41 12z"/>
+          </svg>
+        </button>
+      </div>
+
+      <div class="modal-body">
+        @if (error()) {
+          <div class="alert alert-danger">
+            <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="currentColor" width="16" height="16" style="flex-shrink:0">
+              <path d="M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm1 15h-2v-2h2v2zm0-4h-2V7h2v6z"/>
+            </svg>
+            {{ error() }}
+          </div>
+        }
+
+        <div class="form-group">
+          <label class="form-label">
+            New Password <span class="optional">Optional</span>
+          </label>
+          <input type="text" class="form-control" [class.is-invalid]="formErrors['newPassword']"
+            [(ngModel)]="newPassword" placeholder="Leave blank to auto-generate"
+            autocomplete="new-password" />
+          @if (formErrors['newPassword']) {
+            <span class="form-error">{{ formErrors['newPassword'] }}</span>
+          } @else {
+            <span class="form-hint">
+              Leave blank and SmartHR will generate a strong temporary password. It is shown once.
+            </span>
+          }
+        </div>
+
+        <div class="info-note">
+          <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="currentColor" width="17" height="17" style="flex-shrink:0">
+            <path d="M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm1 15h-2v-6h2v6zm0-8h-2V7h2v2z"/>
+          </svg>
+          <span>The HR manager will be required to change this password after signing in.</span>
+        </div>
+      </div>
+
+      <div class="modal-footer">
+        <button class="btn btn-secondary" (click)="closeModal()" [disabled]="saving()">Cancel</button>
+        <button class="btn btn-primary" (click)="save()" [disabled]="saving()">
+          @if (saving()) { <span class="btn-spinner"></span> Resetting… }
+          @else { Reset Password }
+        </button>
+      </div>
+    </div>
+  </div>
+}
+
+<!-- ── One-time Credentials Modal ── -->
+@if (revealedCredentials()) {
+  <div class="modal-overlay">
+    <div class="modal">
+      <div class="modal-header">
+        <div>
+          <h3 class="modal-title">{{ revealedCredentials()!.title }}</h3>
+          <p class="modal-subtitle">Share this temporary password securely.</p>
+        </div>
+      </div>
+
+      <div class="modal-body">
+        <div class="credentials-note">
+          <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="currentColor" width="18" height="18" style="flex-shrink:0">
+            <path d="M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm-2 15-5-5 1.41-1.41L10 14.17l7.59-7.59L19 8l-9 9z"/>
+          </svg>
+          <span>This password is shown <strong>only once</strong>. Store it now — it cannot be retrieved later.</span>
+        </div>
+
+        <div class="credential-field">
+          <span class="credential-label">Email</span>
+          <span class="credential-value">{{ revealedCredentials()!.email }}</span>
+        </div>
+
+        <div class="credential-field">
+          <span class="credential-label">Temporary Password</span>
+          <div class="credentials-box">
+            <code class="credentials-password">{{ revealedCredentials()!.password }}</code>
+            <button class="btn btn-secondary btn-sm" (click)="copyPassword()">Copy</button>
+          </div>
+        </div>
+
+        <div class="credentials-warning">
+          The HR manager must change this password after signing in. Do not send it over an insecure channel.
+        </div>
+      </div>
+
+      <div class="modal-footer">
+        <button class="btn btn-primary" (click)="dismissCredentials()">I've saved the password</button>
+      </div>
+    </div>
+  </div>
+}

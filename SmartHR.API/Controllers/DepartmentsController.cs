@@ -23,7 +23,9 @@ public class DepartmentsController : ControllerBase
     [HttpGet]
     public async Task<ActionResult<IEnumerable<Department>>> GetDepartments()
     {
-        var departments = await _context.Departments.ToListAsync();
+        var departments = await _context.Departments
+            .ToListAsync();
+
         return Ok(departments);
     }
 
@@ -31,7 +33,8 @@ public class DepartmentsController : ControllerBase
     [HttpGet("{id}")]
     public async Task<ActionResult<Department>> GetDepartment(int id)
     {
-        var department = await _context.Departments.FindAsync(id);
+        var department = await _context.Departments
+            .FindAsync(id);
 
         if (department == null)
             return NotFound("Department not found.");
@@ -40,11 +43,14 @@ public class DepartmentsController : ControllerBase
     }
 
     // POST: api/Departments
+    // Only HR can create departments.
     [HttpPost]
+    [Authorize(Policy = "HrOnly")]
     public async Task<ActionResult<Department>> CreateDepartment(
         Department department)
     {
         _context.Departments.Add(department);
+
         await _context.SaveChangesAsync();
 
         return CreatedAtAction(
@@ -55,9 +61,12 @@ public class DepartmentsController : ControllerBase
     }
 
     // PUT: api/Departments/1
+    // Only HR can update departments.
     [HttpPut("{id}")]
+    [Authorize(Policy = "HrOnly")]
     public async Task<IActionResult> UpdateDepartment(
-        int id, Department department)
+        int id,
+        Department department)
     {
         if (id != department.DepartmentId)
             return BadRequest("Department ID mismatch.");
@@ -80,15 +89,32 @@ public class DepartmentsController : ControllerBase
     }
 
     // DELETE: api/Departments/1
+    // Only HR can delete departments.
     [HttpDelete("{id}")]
+    [Authorize(Policy = "HrOnly")]
     public async Task<IActionResult> DeleteDepartment(int id)
     {
-        var department = await _context.Departments.FindAsync(id);
+        var department = await _context.Departments
+            .FirstOrDefaultAsync(d => d.DepartmentId == id);
 
         if (department == null)
             return NotFound("Department not found.");
 
+        // Check whether any employee is assigned to this department.
+        var hasEmployees = await _context.Employees
+            .AnyAsync(e => e.DepartmentId == id);
+
+        // Prevent accidental deletion of employees through cascade delete.
+        if (hasEmployees)
+        {
+            return Conflict(new
+            {
+                message = "Cannot delete this department because employees are assigned to it. Reassign those employees first."
+            });
+        }
+
         _context.Departments.Remove(department);
+
         await _context.SaveChangesAsync();
 
         return NoContent();

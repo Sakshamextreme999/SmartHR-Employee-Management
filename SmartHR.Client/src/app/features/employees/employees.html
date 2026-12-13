@@ -1,21 +1,36 @@
 <div class="page">
+
   <!-- Page Header -->
   <div class="page-header">
     <div>
       <h1 class="page-title">Employees</h1>
-      <p class="page-subtitle">Manage your workforce</p>
+      <p class="page-subtitle">{{ employees().length }} total &nbsp;·&nbsp; {{ activeCount() }} active</p>
     </div>
-    <button class="btn btn-primary" (click)="openAdd()">
-      <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="currentColor" width="18" height="18">
-        <path d="M19 13h-6v6h-2v-6H5v-2h6V5h2v6h6v2z"/>
-      </svg>
-      Add Employee
-    </button>
+    @if (!isSuperAdmin) {
+      <button class="btn btn-primary" (click)="openAdd()">
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="currentColor" width="17" height="17">
+          <path d="M19 13h-6v6h-2v-6H5v-2h6V5h2v6h6v2z"/>
+        </svg>
+        Add Employee
+      </button>
+    }
   </div>
 
-  <!-- Success / Error messages -->
+  @if (isSuperAdmin) {
+    <div class="readonly-banner">
+      <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="currentColor" width="17" height="17">
+        <path d="M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm1 15h-2v-6h2v6zm0-8h-2V7h2v2z"/>
+      </svg>
+      <span>
+        <strong>Read-only view</strong> — you can review every employee in the organization.
+        Employee records are managed by their assigned HR manager.
+      </span>
+    </div>
+  }
+
+  <!-- Toast notifications -->
   @if (successMessage()) {
-    <div class="alert alert-success" style="margin-bottom: 16px;">
+    <div class="toast toast-success">
       <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="currentColor" width="18" height="18" style="flex-shrink:0">
         <path d="M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm-2 15-5-5 1.41-1.41L10 14.17l7.59-7.59L19 8l-9 9z"/>
       </svg>
@@ -23,46 +38,37 @@
     </div>
   }
 
-  @if (error()) {
-    <div class="alert alert-danger" style="margin-bottom: 16px;">
+  @if (error() && !modalMode()) {
+    <div class="alert alert-danger" style="margin-bottom:16px">
       <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="currentColor" width="18" height="18" style="flex-shrink:0">
         <path d="M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm1 15h-2v-2h2v2zm0-4h-2V7h2v6z"/>
       </svg>
       {{ error() }}
+      <button class="btn btn-secondary btn-sm" (click)="loadAll()" style="margin-left:12px">Retry</button>
     </div>
   }
 
   <!-- Toolbar -->
-  <div class="card" style="padding: 16px 20px; margin-bottom: 16px;">
+  <div class="card toolbar-card">
     <div class="toolbar">
       <div class="search-wrap">
         <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="currentColor" width="16" height="16">
           <path d="M15.5 14h-.79l-.28-.27C15.41 12.59 16 11.11 16 9.5 16 5.91 13.09 3 9.5 3S3 5.91 3 9.5 5.91 16 9.5 16c1.61 0 3.09-.59 4.23-1.57l.27.28v.79l5 4.99L20.49 19l-4.99-5zm-6 0C7.01 14 5 11.99 5 9.5S7.01 5 9.5 5 14 7.01 14 9.5 11.99 14 9.5 14z"/>
         </svg>
-        <input
-          type="text"
-          class="form-control search-input"
-          placeholder="Search by name, email or phone..."
-          [ngModel]="searchQuery()"
-          (ngModelChange)="searchQuery.set($event)"
-        />
+        <input type="text" class="form-control search-input"
+          placeholder="Search by name, email or phone…"
+          [ngModel]="searchQuery()" (ngModelChange)="searchQuery.set($event)" />
       </div>
 
-      <select
-        class="form-control filter-select"
-        [ngModel]="statusFilter()"
-        (ngModelChange)="statusFilter.set($event)"
-      >
+      <select class="form-control filter-select"
+        [ngModel]="statusFilter()" (ngModelChange)="statusFilter.set($event)">
         <option value="">All Statuses</option>
         <option value="Active">Active</option>
         <option value="Inactive">Inactive</option>
       </select>
 
-      <select
-        class="form-control filter-select"
-        [ngModel]="departmentFilter()"
-        (ngModelChange)="departmentFilter.set(+$event)"
-      >
+      <select class="form-control filter-select"
+        [ngModel]="departmentFilter()" (ngModelChange)="departmentFilter.set(+$event)">
         <option [value]="0">All Departments</option>
         @for (dept of departments(); track dept.departmentId) {
           <option [value]="dept.departmentId">{{ dept.departmentName }}</option>
@@ -70,9 +76,7 @@
       </select>
 
       @if (searchQuery() || statusFilter() || departmentFilter()) {
-        <button class="btn btn-secondary" (click)="clearFilters()">
-          Clear
-        </button>
+        <button class="btn btn-secondary" (click)="clearFilters()">Clear</button>
       }
     </div>
   </div>
@@ -80,22 +84,7 @@
   <!-- Table -->
   <div class="card">
     @if (loading()) {
-      <div class="spinner-wrap">
-        <div class="spinner"></div>
-      </div>
-    } @else if (filteredEmployees().length === 0) {
-      <div class="empty-state">
-        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="currentColor" width="48" height="48">
-          <path d="M16 11c1.66 0 2.99-1.34 2.99-3S17.66 5 16 5c-1.66 0-3 1.34-3 3s1.34 3 3 3zm-8 0c1.66 0 2.99-1.34 2.99-3S9.66 5 8 5C6.34 5 5 6.34 5 8s1.34 3 3 3zm0 2c-2.33 0-7 1.17-7 3.5V19h14v-2.5c0-2.33-4.67-3.5-7-3.5zm8 0c-.29 0-.62.02-.97.05 1.16.84 1.97 1.97 1.97 3.45V19h6v-2.5c0-2.33-4.67-3.5-7-3.5z"/>
-        </svg>
-        @if (employees().length === 0) {
-          <p>No employees yet. Click <strong>Add Employee</strong> to get started.</p>
-        } @else {
-          <p>No employees match your filters.</p>
-          <button class="btn btn-secondary" (click)="clearFilters()" style="margin-top:8px">Clear filters</button>
-        }
-      </div>
-    } @else {
+      <!-- Skeleton rows -->
       <div class="table-responsive">
         <table class="data-table">
           <thead>
@@ -103,9 +92,80 @@
               <th>Employee</th>
               <th>Contact</th>
               <th>Department</th>
+              @if (isSuperAdmin) { <th>HR Manager</th> }
               <th>Salary</th>
               <th>Status</th>
-              <th style="width: 100px;">Actions</th>
+              <th class="th-actions">Actions</th>
+            </tr>
+          </thead>
+          <tbody>
+            @for (i of skeletonRows; track i) {
+              <tr class="skeleton-row">
+                <td>
+                  <div style="display:flex;align-items:center;gap:10px">
+                    <div class="skeleton-bar" style="width:34px;height:34px;border-radius:50%;flex-shrink:0"></div>
+                    <div style="display:flex;flex-direction:column;gap:6px;flex:1">
+                      <div class="skeleton-bar" style="width:120px"></div>
+                      <div class="skeleton-bar" style="width:60px;height:10px"></div>
+                    </div>
+                  </div>
+                </td>
+                <td>
+                  <div style="display:flex;flex-direction:column;gap:6px">
+                    <div class="skeleton-bar" style="width:140px"></div>
+                    <div class="skeleton-bar" style="width:90px;height:10px"></div>
+                  </div>
+                </td>
+                <td><div class="skeleton-bar" style="width:100px"></div></td>
+                @if (isSuperAdmin) {
+                  <td><div class="skeleton-bar" style="width:110px"></div></td>
+                }
+                <td><div class="skeleton-bar" style="width:70px"></div></td>
+                <td><div class="skeleton-bar" style="width:60px;border-radius:20px"></div></td>
+                <td>
+                  <div style="display:flex;gap:6px">
+                    <div class="skeleton-bar" style="width:28px;height:28px;border-radius:6px"></div>
+                    <div class="skeleton-bar" style="width:28px;height:28px;border-radius:6px"></div>
+                    <div class="skeleton-bar" style="width:28px;height:28px;border-radius:6px"></div>
+                  </div>
+                </td>
+              </tr>
+            }
+          </tbody>
+        </table>
+      </div>
+    } @else if (filteredEmployees().length === 0) {
+      <div class="empty-state">
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="currentColor" width="48" height="48">
+          <path d="M16 11c1.66 0 2.99-1.34 2.99-3S17.66 5 16 5c-1.66 0-3 1.34-3 3s1.34 3 3 3zm-8 0c1.66 0 2.99-1.34 2.99-3S9.66 5 8 5C6.34 5 5 6.34 5 8s1.34 3 3 3zm0 2c-2.33 0-7 1.17-7 3.5V19h14v-2.5c0-2.33-4.67-3.5-7-3.5zm8 0c-.29 0-.62.02-.97.05 1.16.84 1.97 1.97 1.97 3.45V19h6v-2.5c0-2.33-4.67-3.5-7-3.5z"/>
+        </svg>
+        @if (employees().length === 0) {
+          @if (isSuperAdmin) {
+            <p>No employees found in the organization.</p>
+          } @else {
+            <p>No employees are assigned to you yet. Click <strong>Add Employee</strong> to create one.</p>
+          }
+        } @else {
+          <p>No employees match your filters.</p>
+          <button class="btn btn-secondary btn-sm" (click)="clearFilters()" style="margin-top:10px">Clear filters</button>
+        }
+      </div>
+    } @else {
+      <div class="table-responsive">
+        <table class="data-table">
+          <thead>
+            <tr>
+              <th class="th-sortable" (click)="toggleSort('name')">
+                Employee <span class="sort-icon">{{ sortIcon('name') }}</span>
+              </th>
+              <th>Contact</th>
+              <th>Department</th>
+              @if (isSuperAdmin) { <th>HR Manager</th> }
+              <th class="th-sortable" (click)="toggleSort('salary')">
+                Salary <span class="sort-icon">{{ sortIcon('salary') }}</span>
+              </th>
+              <th>Status</th>
+              <th class="th-actions">Actions</th>
             </tr>
           </thead>
           <tbody>
@@ -126,7 +186,16 @@
                     <div class="contact-phone">{{ emp.phone }}</div>
                   </div>
                 </td>
-                <td>{{ getDepartmentName(emp.departmentId) }}</td>
+                <td class="td-dept">{{ getDepartmentName(emp.departmentId) }}</td>
+                @if (isSuperAdmin) {
+                  <td>
+                    @if (emp.hrManagerName) {
+                      <span class="hr-manager">{{ emp.hrManagerName }}</span>
+                    } @else {
+                      <span class="hr-manager hr-manager-none">Unassigned</span>
+                    }
+                  </td>
+                }
                 <td class="salary-cell">{{ emp.salary | currency:'USD':'symbol':'1.0-0' }}</td>
                 <td>
                   <span class="badge" [class.badge-success]="emp.status === 'Active'" [class.badge-danger]="emp.status !== 'Active'">
@@ -135,16 +204,23 @@
                 </td>
                 <td>
                   <div class="actions">
-                    <button class="btn-icon" (click)="openEdit(emp)" title="Edit">
-                      <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="currentColor" width="16" height="16">
-                        <path d="M3 17.25V21h3.75L17.81 9.94l-3.75-3.75L3 17.25zM20.71 7.04c.39-.39.39-1.02 0-1.41l-2.34-2.34c-.39-.39-1.02-.39-1.41 0l-1.83 1.83 3.75 3.75 1.83-1.83z"/>
+                    <button class="btn-icon" (click)="openDrawer(emp)" title="View profile">
+                      <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="currentColor" width="15" height="15">
+                        <path d="M12 4.5C7 4.5 2.73 7.61 1 12c1.73 4.39 6 7.5 11 7.5s9.27-3.11 11-7.5c-1.73-4.39-6-7.5-11-7.5zM12 17c-2.76 0-5-2.24-5-5s2.24-5 5-5 5 2.24 5 5-2.24 5-5 5zm0-8c-1.66 0-3 1.34-3 3s1.34 3 3 3 3-1.34 3-3-1.34-3-3-3z"/>
                       </svg>
                     </button>
-                    <button class="btn-icon danger" (click)="openDelete(emp)" title="Delete">
-                      <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="currentColor" width="16" height="16">
-                        <path d="M6 19c0 1.1.9 2 2 2h8c1.1 0 2-.9 2-2V7H6v12zM19 4h-3.5l-1-1h-5l-1 1H5v2h14V4z"/>
-                      </svg>
-                    </button>
+                    @if (!isSuperAdmin) {
+                      <button class="btn-icon" (click)="openEdit(emp)" title="Edit employee">
+                        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="currentColor" width="15" height="15">
+                          <path d="M3 17.25V21h3.75L17.81 9.94l-3.75-3.75L3 17.25zM20.71 7.04c.39-.39.39-1.02 0-1.41l-2.34-2.34c-.39-.39-1.02-.39-1.41 0l-1.83 1.83 3.75 3.75 1.83-1.83z"/>
+                        </svg>
+                      </button>
+                      <button class="btn-icon danger" (click)="openDelete(emp)" title="Delete employee">
+                        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="currentColor" width="15" height="15">
+                          <path d="M6 19c0 1.1.9 2 2 2h8c1.1 0 2-.9 2-2V7H6v12zM19 4h-3.5l-1-1h-5l-1 1H5v2h14V4z"/>
+                        </svg>
+                      </button>
+                    }
                   </div>
                 </td>
               </tr>
@@ -153,13 +229,15 @@
         </table>
       </div>
       <div class="table-footer">
-        Showing {{ filteredEmployees().length }} of {{ employees().length }} employee{{ employees().length !== 1 ? 's' : '' }}
+        Showing <strong>{{ filteredEmployees().length }}</strong> of <strong>{{ employees().length }}</strong>
+        employee{{ employees().length !== 1 ? 's' : '' }}
       </div>
     }
   </div>
+
 </div>
 
-<!-- Add / Edit Modal -->
+<!-- ── Add / Edit Modal ── -->
 @if (modalMode() === 'add' || modalMode() === 'edit') {
   <div class="modal-overlay" (click)="closeModal()">
     <div class="modal" (click)="$event.stopPropagation()">
@@ -173,9 +251,18 @@
       </div>
 
       <div class="modal-body">
+        @if (error()) {
+          <div class="alert alert-danger">
+            <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="currentColor" width="16" height="16" style="flex-shrink:0">
+              <path d="M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm1 15h-2v-2h2v2zm0-4h-2V7h2v6z"/>
+            </svg>
+            {{ error() }}
+          </div>
+        }
+
         <div class="form-row">
           <div class="form-group">
-            <label class="form-label">First Name <span class="required">*</span></label>
+            <label class="form-label">First Name <span class="req">*</span></label>
             <input type="text" class="form-control" [class.is-invalid]="formErrors['firstName']"
               [(ngModel)]="form.firstName" placeholder="John" />
             @if (formErrors['firstName']) {
@@ -183,7 +270,7 @@
             }
           </div>
           <div class="form-group">
-            <label class="form-label">Last Name <span class="required">*</span></label>
+            <label class="form-label">Last Name <span class="req">*</span></label>
             <input type="text" class="form-control" [class.is-invalid]="formErrors['lastName']"
               [(ngModel)]="form.lastName" placeholder="Doe" />
             @if (formErrors['lastName']) {
@@ -193,7 +280,7 @@
         </div>
 
         <div class="form-group">
-          <label class="form-label">Email <span class="required">*</span></label>
+          <label class="form-label">Email <span class="req">*</span></label>
           <input type="email" class="form-control" [class.is-invalid]="formErrors['email']"
             [(ngModel)]="form.email" placeholder="john.doe@company.com" />
           @if (formErrors['email']) {
@@ -203,7 +290,7 @@
 
         <div class="form-row">
           <div class="form-group">
-            <label class="form-label">Phone <span class="required">*</span></label>
+            <label class="form-label">Phone <span class="req">*</span></label>
             <input type="tel" class="form-control" [class.is-invalid]="formErrors['phone']"
               [(ngModel)]="form.phone" placeholder="+1 555 000 0000" />
             @if (formErrors['phone']) {
@@ -222,7 +309,7 @@
 
         <div class="form-row">
           <div class="form-group">
-            <label class="form-label">Department <span class="required">*</span></label>
+            <label class="form-label">Department <span class="req">*</span></label>
             <select class="form-control" [class.is-invalid]="formErrors['departmentId']"
               [(ngModel)]="form.departmentId">
               <option [value]="0" disabled>Select department</option>
@@ -236,10 +323,18 @@
           </div>
           <div class="form-group">
             <label class="form-label">Status</label>
-            <select class="form-control" [(ngModel)]="form.status">
-              <option value="Active">Active</option>
-              <option value="Inactive">Inactive</option>
-            </select>
+            @if (modalMode() === 'add') {
+              <select class="form-control" [value]="'Inactive'" disabled>
+                <option value="Inactive" selected>Inactive</option>
+              </select>
+              <span class="form-hint">New hires start Inactive. They can be marked Active after all mandatory onboarding tasks are verified.</span>
+            } @else {
+              <select class="form-control" [(ngModel)]="form.status">
+                <option value="Active">Active</option>
+                <option value="Inactive">Inactive</option>
+              </select>
+              <span class="form-hint">Active requires all mandatory onboarding tasks to be verified.</span>
+            }
           </div>
         </div>
       </div>
@@ -247,19 +342,15 @@
       <div class="modal-footer">
         <button class="btn btn-secondary" (click)="closeModal()" [disabled]="saving()">Cancel</button>
         <button class="btn btn-primary" (click)="save()" [disabled]="saving()">
-          @if (saving()) {
-            <span class="btn-spinner"></span>
-            Saving...
-          } @else {
-            {{ modalMode() === 'add' ? 'Add Employee' : 'Save Changes' }}
-          }
+          @if (saving()) { <span class="btn-spinner"></span> Saving… }
+          @else { {{ modalMode() === 'add' ? 'Add Employee' : 'Save Changes' }} }
         </button>
       </div>
     </div>
   </div>
 }
 
-<!-- Delete Confirm Modal -->
+<!-- ── Delete Confirm Modal ── -->
 @if (modalMode() === 'delete' && selectedEmployee()) {
   <div class="modal-overlay" (click)="closeModal()">
     <div class="modal modal-sm" (click)="$event.stopPropagation()">
@@ -274,23 +365,250 @@
       <div class="modal-body">
         <div class="delete-warning">
           <div class="delete-icon">
-            <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="currentColor" width="28" height="28">
-              <path d="M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm1 15h-2v-2h2v2zm0-4h-2V7h2v6z"/>
+            <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="currentColor" width="26" height="26">
+              <path d="M6 19c0 1.1.9 2 2 2h8c1.1 0 2-.9 2-2V7H6v12zM19 4h-3.5l-1-1h-5l-1 1H5v2h14V4z"/>
             </svg>
           </div>
-          <p>Are you sure you want to delete <strong>{{ selectedEmployee()!.firstName }} {{ selectedEmployee()!.lastName }}</strong>? This action cannot be undone.</p>
+          <div>
+            <p class="delete-title">Are you sure?</p>
+            <p class="delete-body">
+              You are about to permanently delete
+              <strong>{{ selectedEmployee()!.firstName }} {{ selectedEmployee()!.lastName }}</strong>.
+              This cannot be undone.
+            </p>
+          </div>
         </div>
       </div>
       <div class="modal-footer">
         <button class="btn btn-secondary" (click)="closeModal()" [disabled]="saving()">Cancel</button>
         <button class="btn btn-danger" (click)="confirmDelete()" [disabled]="saving()">
-          @if (saving()) {
-            <span class="btn-spinner btn-spinner-danger"></span>
-            Deleting...
-          } @else {
-            Delete Employee
-          }
+          @if (saving()) { <span class="btn-spinner btn-spinner-danger"></span> Deleting… }
+          @else { Delete Employee }
         </button>
+      </div>
+    </div>
+  </div>
+}
+
+<!-- ── Profile Drawer ── -->
+@if (drawerEmployee()) {
+  <div class="drawer-backdrop" (click)="closeDrawer()"></div>
+  <div class="profile-drawer">
+    <div class="drawer-header">
+      <span class="drawer-title">Employee Profile</span>
+      <button class="btn-icon" (click)="closeDrawer()" title="Close">
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="currentColor" width="18" height="18">
+          <path d="M19 6.41L17.59 5 12 10.59 6.41 5 5 6.41 10.59 12 5 17.59 6.41 19 12 13.41 17.59 19 19 17.59 13.41 12z"/>
+        </svg>
+      </button>
+    </div>
+    <div class="drawer-body">
+      <div class="drawer-avatar">
+        {{ drawerEmployee()!.firstName.charAt(0) }}{{ drawerEmployee()!.lastName.charAt(0) }}
+      </div>
+      <div>
+        <p class="drawer-name">{{ drawerEmployee()!.firstName }} {{ drawerEmployee()!.lastName }}</p>
+        <p class="drawer-id">#{{ drawerEmployee()!.employeeId }}</p>
+      </div>
+      <div class="drawer-fields">
+        <div class="drawer-field">
+          <span class="drawer-label">Email</span>
+          <span class="drawer-value">{{ drawerEmployee()!.email }}</span>
+        </div>
+        <div class="drawer-field">
+          <span class="drawer-label">Phone</span>
+          <span class="drawer-value">{{ drawerEmployee()!.phone }}</span>
+        </div>
+        <div class="drawer-field">
+          <span class="drawer-label">Department</span>
+          <span class="drawer-value">{{ getDepartmentName(drawerEmployee()!.departmentId) }}</span>
+        </div>
+        @if (isSuperAdmin) {
+          <div class="drawer-field">
+            <span class="drawer-label">HR Manager</span>
+            <span class="drawer-value">{{ drawerEmployee()!.hrManagerName || 'Unassigned' }}</span>
+          </div>
+        }
+        <div class="drawer-field">
+          <span class="drawer-label">Salary</span>
+          <span class="drawer-value">{{ drawerEmployee()!.salary | currency:'USD':'symbol':'1.0-0' }}</span>
+        </div>
+        <div class="drawer-field">
+          <span class="drawer-label">Status</span>
+          <span class="badge" [class.badge-success]="drawerEmployee()!.status === 'Active'" [class.badge-danger]="drawerEmployee()!.status !== 'Active'">
+            {{ drawerEmployee()!.status }}
+          </span>
+        </div>
+      </div>
+
+      <!-- Onboarding checklist -->
+      <div class="onboarding-section">
+        <div class="onboarding-head">
+          <div>
+            <p class="drawer-label">Onboarding</p>
+            @if (onboarding()) {
+              <p class="onboarding-meta">
+                {{ onboarding()!.verifiedTasks }} of {{ onboarding()!.totalTasks }} tasks verified
+                @if (onboarding()!.mandatoryTasks > 0) {
+                  · mandatory {{ onboarding()!.verifiedMandatoryTasks }}/{{ onboarding()!.mandatoryTasks }}
+                }
+              </p>
+            }
+          </div>
+          @if (onboarding()) {
+            <span class="badge"
+              [class.badge-success]="onboarding()!.onboardingStatus === 'Completed'"
+              [class.badge-warning]="onboarding()!.onboardingStatus === 'InProgress'"
+              [class.badge-muted]="onboarding()!.onboardingStatus === 'NotStarted'">
+              {{ onboardingStatusLabel() }}
+            </span>
+          }
+        </div>
+
+        @if (onboarding()) {
+          <div class="onboarding-progress">
+            <div class="onboarding-progress-bar" [style.width.%]="onboardingProgress()"></div>
+          </div>
+        }
+
+        @if (onboardingError()) {
+          <div class="alert alert-danger onboarding-alert">
+            <span>{{ onboardingError() }}</span>
+            <button class="btn btn-secondary btn-sm"
+              (click)="loadOnboarding(drawerEmployee()!.employeeId)">Retry</button>
+          </div>
+        }
+
+        @if (onboardingLoading()) {
+          <div class="task-skeleton">
+            @for (i of taskSkeletonRows; track i) {
+              <div class="skeleton-bar task-skeleton-bar"></div>
+            }
+          </div>
+        } @else if (onboarding()) {
+          @if (onboardingTasks().length === 0) {
+            <p class="onboarding-empty">
+              No onboarding tasks yet.{{ isSuperAdmin ? '' : ' Add the first task below.' }}
+            </p>
+          } @else {
+            <div class="task-list">
+              @for (task of onboardingTasks(); track task.onboardingTaskId) {
+                <div class="task-row" [class.task-verified]="task.isVerified">
+                  @if (isSuperAdmin) {
+                    <span class="task-check" [class.checked]="task.isVerified" aria-hidden="true">
+                      <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="currentColor" width="13" height="13">
+                        <path d="M9 16.17 4.83 12l-1.42 1.41L9 19 21 7l-1.41-1.41z"/>
+                      </svg>
+                    </span>
+                  } @else {
+                    <button type="button" class="task-check" [class.checked]="task.isVerified"
+                      [disabled]="taskSaving()"
+                      [title]="task.isVerified ? 'Remove verification' : 'Mark verified'"
+                      (click)="toggleTaskVerified(task)">
+                      <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="currentColor" width="13" height="13">
+                        <path d="M9 16.17 4.83 12l-1.42 1.41L9 19 21 7l-1.41-1.41z"/>
+                      </svg>
+                    </button>
+                  }
+                  <div class="task-main">
+                    <div class="task-title">{{ task.title }}</div>
+                    <div class="task-meta">
+                      <span class="task-category">{{ task.category }}</span>
+                      @if (task.isMandatory) {
+                        <span class="task-mandatory">Mandatory</span>
+                      }
+                      @if (task.notes) {
+                        <span class="task-notes">{{ task.notes }}</span>
+                      }
+                    </div>
+                    @if (task.isVerified) {
+                      <div class="task-verified-by">
+                        Verified{{ task.verifiedByName ? ' by ' + task.verifiedByName : '' }}{{ task.verifiedAt ? ' · ' + (task.verifiedAt | date:'mediumDate') : '' }}
+                      </div>
+                    }
+                  </div>
+                  @if (!isSuperAdmin) {
+                    <div class="task-actions">
+                      <button class="btn-icon btn-icon-sm" (click)="openEditTask(task)" title="Edit task">
+                        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="currentColor" width="13" height="13">
+                          <path d="M3 17.25V21h3.75L17.81 9.94l-3.75-3.75L3 17.25zM20.71 7.04c.39-.39.39-1.02 0-1.41l-2.34-2.34c-.39-.39-1.02-.39-1.41 0l-1.83 1.83 3.75 3.75 1.83-1.83z"/>
+                        </svg>
+                      </button>
+                      <button class="btn-icon btn-icon-sm danger" (click)="deleteTask(task)"
+                        title="Delete task" [disabled]="taskSaving()">
+                        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="currentColor" width="13" height="13">
+                          <path d="M6 19c0 1.1.9 2 2 2h8c1.1 0 2-.9 2-2V7H6v12zM19 4h-3.5l-1-1h-5l-1 1H5v2h14V4z"/>
+                        </svg>
+                      </button>
+                    </div>
+                  }
+                </div>
+              }
+            </div>
+          }
+
+          @if (!isSuperAdmin && taskFormMode() === null) {
+            <button class="btn btn-secondary btn-sm onboarding-add" (click)="openAddTask()">
+              + Add task
+            </button>
+          }
+
+          @if (!isSuperAdmin && taskFormMode() !== null) {
+            <div class="task-form">
+              <p class="task-form-title">{{ taskFormMode() === 'edit' ? 'Edit task' : 'New task' }}</p>
+
+              <div class="form-group">
+                <label class="form-label">Title <span class="req">*</span></label>
+                <input type="text" class="form-control" [class.is-invalid]="taskFormErrors['title']"
+                  maxlength="150" [(ngModel)]="taskForm.title"
+                  placeholder="e.g. Signed employment contract" />
+                @if (taskFormErrors['title']) {
+                  <span class="form-error">{{ taskFormErrors['title'] }}</span>
+                }
+              </div>
+
+              <div class="form-group">
+                <label class="form-label">Category <span class="req">*</span></label>
+                <select class="form-control" [class.is-invalid]="taskFormErrors['category']"
+                  [(ngModel)]="taskForm.category">
+                  @for (category of taskCategories; track category) {
+                    <option [value]="category">{{ category }}</option>
+                  }
+                </select>
+                @if (taskFormErrors['category']) {
+                  <span class="form-error">{{ taskFormErrors['category'] }}</span>
+                }
+              </div>
+
+              <div class="form-group">
+                <label class="form-label">Notes</label>
+                <input type="text" class="form-control" [class.is-invalid]="taskFormErrors['notes']"
+                  maxlength="500" [(ngModel)]="taskForm.notes" placeholder="Optional details" />
+                @if (taskFormErrors['notes']) {
+                  <span class="form-error">{{ taskFormErrors['notes'] }}</span>
+                }
+              </div>
+
+              <label class="task-mandatory-toggle">
+                <input type="checkbox" [(ngModel)]="taskForm.isMandatory" [disabled]="taskSaving()" />
+                <span>
+                  <strong>Mandatory task</strong>
+                  <small>All mandatory tasks must be verified before this employee can be marked Active.</small>
+                </span>
+              </label>
+
+              <div class="task-form-actions">
+                <button class="btn btn-secondary btn-sm" (click)="cancelTaskForm()" [disabled]="taskSaving()">
+                  Cancel
+                </button>
+                <button class="btn btn-primary btn-sm" (click)="saveTask()" [disabled]="taskSaving()">
+                  @if (taskSaving()) { <span class="btn-spinner"></span> Saving… }
+                  @else { Save task }
+                </button>
+              </div>
+            </div>
+          }
+        }
       </div>
     </div>
   </div>

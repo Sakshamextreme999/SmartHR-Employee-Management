@@ -1,0 +1,7 @@
+bin/
+obj/
+.git/
+*.user
+*.suo
+.vs/
+appsettings.Development.json

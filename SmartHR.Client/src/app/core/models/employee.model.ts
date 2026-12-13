@@ -7,6 +7,9 @@ export interface Employee {
   salary: number;
   status: string;
   departmentId: number;
+  onboardingStatus?: string;
+  hrAdminId?: number | null;
+  hrManagerName?: string | null;
 }
 
 export interface EmployeeCreate {

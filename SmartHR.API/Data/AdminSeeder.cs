@@ -1,4 +1,3 @@
-
 using Microsoft.EntityFrameworkCore;
 using SmartHR.API.Models;
 
@@ -21,18 +20,52 @@ public static class AdminSeeder
         }
 
         var existingAdmin = await context.Admins
-            .AnyAsync(a => a.Email == email);
+            .FirstOrDefaultAsync(a => a.Email == email);
 
-        if (existingAdmin)
-            return;
-
-        var admin = new Admin
+        if (existingAdmin is null)
         {
-            Email = email,
-            PasswordHash = BCrypt.Net.BCrypt.HashPassword(password)
-        };
+            var admin = new Admin
+            {
+                Email = email.Trim(),
+                PasswordHash = BCrypt.Net.BCrypt.HashPassword(password),
+                FullName = "System Administrator",
+                Role = Roles.SuperAdmin,
+                IsActive = true,
+                CreatedAt = DateTime.UtcNow
+            };
 
-        context.Admins.Add(admin);
-        await context.SaveChangesAsync();
+            context.Admins.Add(admin);
+            await context.SaveChangesAsync();
+
+            return;
+        }
+
+        var changed = false;
+
+        // The seeded account is the single SuperAdmin. Never reset its
+        // password or change its email; only repair metadata that older
+        // databases did not have.
+        if (existingAdmin.Role != Roles.SuperAdmin)
+        {
+            existingAdmin.Role = Roles.SuperAdmin;
+            changed = true;
+        }
+
+        if (string.IsNullOrWhiteSpace(existingAdmin.FullName))
+        {
+            existingAdmin.FullName = "System Administrator";
+            changed = true;
+        }
+
+        if (!existingAdmin.IsActive)
+        {
+            existingAdmin.IsActive = true;
+            changed = true;
+        }
+
+        if (changed)
+        {
+            await context.SaveChangesAsync();
+        }
     }
 }

@@ -28,3 +28,17 @@ SmartHR.Client.git-backup/
 build_error.txt
 build_output.txt
 **/build_out.txt
+
+# Additional generated files
+**/.angular/cache/
+
+# Database backups - never upload
+db-backups/
+**/*Backup*.sql
+**/*_Backup.sql
+
+# Railway migration review script
+SmartHR.API/railway-pending-migrations.sql
+
+# Additional generated build output
+SmartHR.Client/build_out2.txt
