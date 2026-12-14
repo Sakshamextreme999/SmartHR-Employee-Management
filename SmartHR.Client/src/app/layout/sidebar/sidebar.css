@@ -1,5 +1,7 @@
 /* =============================================
    Sidebar
+   Desktop styles are retained; mobile drawer rules
+   are isolated in the media query at the bottom.
    ============================================= */
 .sidebar {
   width: 252px;
@@ -217,4 +219,62 @@
 .logout-btn:hover {
   background: rgba(220,38,38,0.15);
   color: #f87171;
+}
+
+/* Hidden on desktop; shown only in the mobile drawer. */
+.sidebar-close-button {
+  display: none;
+}
+
+@media (max-width: 768px) {
+  .sidebar {
+    width: min(280px, 86vw);
+    min-width: 0;
+    height: 100dvh;
+    top: 0;
+    left: 0;
+    z-index: 120;
+    transform: translateX(-105%);
+    transition: transform 220ms ease;
+    will-change: transform;
+  }
+
+  .sidebar.mobile-open {
+    transform: translateX(0);
+  }
+
+  .sidebar-close-button {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 34px;
+    height: 34px;
+    margin-left: auto;
+    border: 0;
+    border-radius: 8px;
+    background: rgba(255,255,255,0.08);
+    color: rgba(255,255,255,0.85);
+    font-size: 26px;
+    line-height: 1;
+    cursor: pointer;
+  }
+
+  .sidebar-brand {
+    padding-top: 16px;
+    padding-bottom: 16px;
+  }
+
+  .sidebar-nav {
+    padding-top: 14px;
+  }
+
+  .sidebar-footer {
+    padding-bottom: max(14px, env(safe-area-inset-bottom));
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .sidebar {
+    transition: none;
+  }
 }

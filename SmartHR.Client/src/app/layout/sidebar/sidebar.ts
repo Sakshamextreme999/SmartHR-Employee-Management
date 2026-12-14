@@ -1,4 +1,4 @@
-import { Component, OnInit } from '@angular/core';
+import { Component, EventEmitter, Input, OnInit, Output } from '@angular/core';
 import { Router, RouterLink, RouterLinkActive } from '@angular/router';
 import type { UserRole } from '../../core/models/auth.model';
 import { AuthService } from '../../core/services/auth.service';
@@ -18,6 +18,9 @@ interface NavItem {
   styleUrl: './sidebar.css',
 })
 export class Sidebar implements OnInit {
+  @Input() mobileOpen = false;
+  @Output() closeRequested = new EventEmitter<void>();
+
   readonly navItems: NavItem[] = [
     {
       label: 'Dashboard',
@@ -63,8 +66,6 @@ export class Sidebar implements OnInit {
     const role = this.authService.getRole();
 
     if (!role) {
-      // Until the profile is hydrated, only show items available to every
-      // role. SuperAdmin-only entries appear once the role is known.
       return this.navItems.filter((item) => item.roles.includes('HR'));
     }
 
@@ -114,7 +115,12 @@ export class Sidebar implements OnInit {
     this.themeService.toggle();
   }
 
+  closeMobileMenu(): void {
+    this.closeRequested.emit();
+  }
+
   logout(): void {
+    this.closeMobileMenu();
     this.authService.logout();
     this.router.navigate(['/login']);
   }

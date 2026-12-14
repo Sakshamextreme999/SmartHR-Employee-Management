@@ -1,5 +1,34 @@
 <div class="app-layout">
-  <app-sidebar />
+  <header class="mobile-topbar">
+    <button
+      type="button"
+      class="mobile-menu-button"
+      (click)="toggleMobileSidebar()"
+      [attr.aria-expanded]="isMobileSidebarOpen"
+      aria-label="Open navigation menu"
+    >
+      <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="currentColor" width="24" height="24" aria-hidden="true">
+        <path d="M3 6h18v2H3zm0 5h18v2H3zm0 5h18v2H3z"/>
+      </svg>
+    </button>
+    <span class="mobile-brand">SmartHR</span>
+    <span class="mobile-topbar-spacer"></span>
+  </header>
+
+  @if (isMobileSidebarOpen) {
+    <button
+      type="button"
+      class="sidebar-backdrop"
+      aria-label="Close navigation menu"
+      (click)="closeMobileSidebar()"
+    ></button>
+  }
+
+  <app-sidebar
+    [mobileOpen]="isMobileSidebarOpen"
+    (closeRequested)="closeMobileSidebar()"
+  />
+
   <main class="main-content">
     <router-outlet />
   </main>

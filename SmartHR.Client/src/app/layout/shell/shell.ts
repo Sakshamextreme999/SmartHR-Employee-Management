@@ -8,4 +8,14 @@ import { Sidebar } from '../sidebar/sidebar';
   templateUrl: './shell.html',
   styleUrl: './shell.css',
 })
-export class Shell {}
+export class Shell {
+  isMobileSidebarOpen = false;
+
+  toggleMobileSidebar(): void {
+    this.isMobileSidebarOpen = !this.isMobileSidebarOpen;
+  }
+
+  closeMobileSidebar(): void {
+    this.isMobileSidebarOpen = false;
+  }
+}
