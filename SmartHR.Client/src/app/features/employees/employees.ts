@@ -1,5 +1,5 @@
 import { Component, OnInit, signal, computed } from '@angular/core';
-import { CommonModule, CurrencyPipe } from '@angular/common';
+import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { EmployeeService } from '../../core/services/employee.service';
 import { DepartmentService } from '../../core/services/department.service';
@@ -20,7 +20,7 @@ type TaskFormMode = 'add' | 'edit' | null;
 
 @Component({
   selector: 'app-employees',
-  imports: [CommonModule, FormsModule, CurrencyPipe],
+imports: [CommonModule, FormsModule],
   templateUrl: './employees.html',
   styleUrl: './employees.css',
 })
@@ -164,6 +164,17 @@ export class Employees implements OnInit {
       this.departments().find((d) => d.departmentId === id)?.departmentName ?? '—'
     );
   }
+
+
+formatSalaryLPA(salary: number): string {
+  if (salary == null || !Number.isFinite(salary)) {
+    return '—';
+  }
+
+  return `₹${(salary / 100000).toFixed(2)} LPA`;
+}
+
+
 
   /* ---- Sort ---- */
   toggleSort(field: SortField): void {

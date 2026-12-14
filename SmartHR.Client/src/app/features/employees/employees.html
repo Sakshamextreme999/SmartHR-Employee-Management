@@ -196,7 +196,7 @@
                     }
                   </td>
                 }
-                <td class="salary-cell">{{ emp.salary | currency:'USD':'symbol':'1.0-0' }}</td>
+                <td class="salary-cell">{{ formatSalaryLPA(emp.salary) }}</td>
                 <td>
                   <span class="badge" [class.badge-success]="emp.status === 'Active'" [class.badge-danger]="emp.status !== 'Active'">
                     {{ emp.status }}
@@ -298,9 +298,9 @@
             }
           </div>
           <div class="form-group">
-            <label class="form-label">Salary (USD)</label>
+            <label class="form-label">Annual Salary (₹)</label>
             <input type="number" class="form-control" [class.is-invalid]="formErrors['salary']"
-              [(ngModel)]="form.salary" placeholder="50000" min="0" />
+  [(ngModel)]="form.salary" placeholder="500000" min="0" />
             @if (formErrors['salary']) {
               <span class="form-error">{{ formErrors['salary'] }}</span>
             }
@@ -431,7 +431,7 @@
         }
         <div class="drawer-field">
           <span class="drawer-label">Salary</span>
-          <span class="drawer-value">{{ drawerEmployee()!.salary | currency:'USD':'symbol':'1.0-0' }}</span>
+          <span class="drawer-value">{{ formatSalaryLPA(drawerEmployee()!.salary) }}</span>
         </div>
         <div class="drawer-field">
           <span class="drawer-label">Status</span>
