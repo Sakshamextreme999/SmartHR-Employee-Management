@@ -243,6 +243,10 @@ public class HrAccountsController : ControllerBase
             });
         }
 
+        // Keep employee reassignment and HR deactivation atomic.
+        await using var transaction =
+            await _context.Database.BeginTransactionAsync();
+
         var account = await FindHrAccountAsync(id);
 
         if (account is null)
@@ -253,15 +257,66 @@ public class HrAccountsController : ControllerBase
             });
         }
 
-        account.IsActive = request.IsActive;
-
-        // Deactivation must revoke every token the account already holds.
         if (!request.IsActive)
         {
+            var employees = await _context.Employees
+                .Where(e => e.HrAdminId == id)
+                .ToListAsync();
+
+            // A destination is required only when this HR owns employees.
+            if (employees.Count > 0)
+            {
+                if (!request.ReassignToHrAdminId.HasValue)
+                {
+                    return BadRequest(new
+                    {
+                        message = "Select an active HR to transfer assigned employees."
+                    });
+                }
+
+                var targetHrId = request.ReassignToHrAdminId.Value;
+
+                if (targetHrId == id)
+                {
+                    return BadRequest(new
+                    {
+                        message = "You cannot transfer employees to the same HR account."
+                    });
+                }
+
+                var targetHr = await _context.Admins
+                    .FirstOrDefaultAsync(a =>
+                        a.AdminId == targetHrId &&
+                        a.Role == Roles.Hr &&
+                        a.IsActive);
+
+                if (targetHr is null)
+                {
+                    return BadRequest(new
+                    {
+                        message = "The selected HR account does not exist or is inactive."
+                    });
+                }
+
+                // Update ownership in the existing Employees table.
+                foreach (var employee in employees)
+                {
+                    employee.HrAdminId = targetHrId;
+                }
+            }
+
+            account.IsActive = false;
+
+            // Revoke all previously issued tokens for this HR account.
             account.TokenVersion++;
+        }
+        else
+        {
+            account.IsActive = true;
         }
 
         await _context.SaveChangesAsync();
+        await transaction.CommitAsync();
 
         var response = await FindHrAccountDtoAsync(id);
         return Ok(response);

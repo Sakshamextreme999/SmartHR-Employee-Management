@@ -317,7 +317,17 @@
           </svg>
         </button>
       </div>
+
       <div class="modal-body">
+        @if (error()) {
+          <div class="alert alert-danger">
+            <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="currentColor" width="16" height="16" style="flex-shrink:0">
+              <path d="M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm1 15h-2v-2h2v2zm0-4h-2V7h2v6z"/>
+            </svg>
+            {{ error() }}
+          </div>
+        }
+
         <div class="status-warning" [class.activate-warning]="!selectedAccount()!.isActive">
           <div class="status-icon" [class.activate-icon]="!selectedAccount()!.isActive">
             <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="currentColor" width="24" height="24">
@@ -331,7 +341,11 @@
             <p class="status-body">
               @if (selectedAccount()!.isActive) {
                 <strong>{{ selectedAccount()!.fullName }}</strong> will no longer be able to sign in.
-                Employee records assigned to this HR manager are preserved.
+                @if (selectedAccount()!.employeeCount > 0) {
+                  {{ selectedAccount()!.employeeCount }} assigned employee(s) must be transferred to another active HR account before deactivation.
+                } @else {
+                  This HR account has no assigned employees and can be deactivated directly.
+                }
               } @else {
                 <strong>{{ selectedAccount()!.fullName }}</strong> will be able to sign in again
                 with their existing password.
@@ -339,12 +353,44 @@
             </p>
           </div>
         </div>
+
+        @if (selectedAccount()!.isActive && selectedAccount()!.employeeCount > 0) {
+          <div class="form-group" style="margin-top:18px">
+            <label class="form-label" for="reassignHrSelect">
+              Transfer employees to <span class="req">*</span>
+            </label>
+
+            @if (availableHrAccounts().length > 0) {
+              <select
+                id="reassignHrSelect"
+                class="form-control"
+                [ngModel]="reassignToHrAdminId()"
+                (ngModelChange)="reassignToHrAdminId.set($event)">
+                <option [ngValue]="null">Select an active HR account</option>
+                @for (hr of availableHrAccounts(); track hr.adminId) {
+                  <option [ngValue]="hr.adminId">
+                    {{ hr.fullName }} ({{ hr.email }}) · {{ hr.employeeCount }} employee(s)
+                  </option>
+                }
+              </select>
+              <span class="form-hint">
+                All {{ selectedAccount()!.employeeCount }} employee(s) will be reassigned before this HR account is deactivated.
+              </span>
+            } @else {
+              <div class="alert alert-danger">
+                No other active HR account is available. Create or activate another HR account before deactivating this one.
+              </div>
+            }
+          </div>
+        }
       </div>
+
       <div class="modal-footer">
         <button class="btn btn-secondary" (click)="closeModal()" [disabled]="saving()">Cancel</button>
         <button class="btn" [class.btn-danger]="selectedAccount()!.isActive"
           [class.btn-primary]="!selectedAccount()!.isActive"
-          (click)="save()" [disabled]="saving()">
+          (click)="save()"
+          [disabled]="saving() || (selectedAccount()!.isActive && selectedAccount()!.employeeCount > 0 && (!reassignToHrAdminId() || availableHrAccounts().length === 0))">
           @if (saving()) {
             <span class="btn-spinner" [class.btn-spinner-danger]="selectedAccount()!.isActive"></span>
             Updating…

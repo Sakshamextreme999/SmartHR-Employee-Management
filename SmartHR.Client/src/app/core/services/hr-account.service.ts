@@ -32,9 +32,14 @@ export class HrAccountService {
     return this.http.put<HrAccount>(`${this.baseUrl}/${id}`, account);
   }
 
-  setStatus(id: number, isActive: boolean): Observable<HrAccount> {
+  setStatus(
+    id: number,
+    isActive: boolean,
+    reassignToHrAdminId?: number | null,
+  ): Observable<HrAccount> {
     return this.http.put<HrAccount>(`${this.baseUrl}/${id}/status`, {
       isActive,
+      reassignToHrAdminId: reassignToHrAdminId ?? null,
     });
   }
 

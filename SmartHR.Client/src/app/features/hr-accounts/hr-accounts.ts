@@ -37,6 +37,7 @@ export class HrAccounts implements OnInit {
 
   modalMode = signal<ModalMode>(null);
   selectedAccount = signal<HrAccount | null>(null);
+  reassignToHrAdminId = signal<number | null>(null);
   revealedCredentials = signal<RevealedCredentials | null>(null);
 
   form: HrAccountCreate = this.emptyForm();
@@ -52,6 +53,13 @@ export class HrAccounts implements OnInit {
   inactiveCount = computed(
     () => this.accounts().filter((account) => !account.isActive).length,
   );
+
+  availableHrAccounts = computed(() => {
+    const selected = this.selectedAccount();
+    return this.accounts().filter(
+      (account) => account.isActive && account.adminId !== selected?.adminId,
+    );
+  });
 
   totalEmployeeAssignments = computed(() =>
     this.accounts().reduce(
@@ -146,6 +154,7 @@ export class HrAccounts implements OnInit {
 
   openStatus(account: HrAccount): void {
     this.error.set('');
+    this.reassignToHrAdminId.set(null);
     this.selectedAccount.set(account);
     this.modalMode.set('status');
   }
@@ -165,6 +174,7 @@ export class HrAccounts implements OnInit {
 
     this.modalMode.set(null);
     this.selectedAccount.set(null);
+    this.reassignToHrAdminId.set(null);
     this.error.set('');
   }
 
@@ -306,36 +316,61 @@ export class HrAccounts implements OnInit {
       return;
     }
 
+    const nextStatus = !account.isActive;
+    const destinationHrId = this.reassignToHrAdminId();
+
+    if (
+      !nextStatus &&
+      account.employeeCount > 0 &&
+      destinationHrId === null
+    ) {
+      this.error.set('Select an active HR to receive this employee assignment.');
+      return;
+    }
+
+    if (
+      !nextStatus &&
+      account.employeeCount > 0 &&
+      !this.availableHrAccounts().some(
+        (hr) => hr.adminId === destinationHrId,
+      )
+    ) {
+      this.error.set('The selected destination HR is not available. Please select another active HR.');
+      return;
+    }
+
     this.saving.set(true);
     this.error.set('');
 
-    const nextStatus = !account.isActive;
-
-    this.hrAccountService.setStatus(account.adminId, nextStatus).subscribe({
-      next: (updated) => {
-        this.saving.set(false);
-        this.accounts.update((list) =>
-          list.map((item) =>
-            item.adminId === updated.adminId ? updated : item,
-          ),
-        );
-        this.closeModal();
-        this.showSuccess(
-          nextStatus
-            ? 'HR account activated successfully.'
-            : 'HR account deactivated successfully.',
-        );
-      },
-      error: (err: unknown) => {
-        this.saving.set(false);
-        this.error.set(
-          this.errorMessage(
-            err,
-            'Failed to change the HR account status.',
-          ),
-        );
-      },
-    });
+    this.hrAccountService
+      .setStatus(
+        account.adminId,
+        nextStatus,
+        nextStatus ? null : destinationHrId,
+      )
+      .subscribe({
+        next: () => {
+          this.saving.set(false);
+          this.closeModal();
+          this.loadAccounts();
+          this.showSuccess(
+            nextStatus
+              ? 'HR account activated successfully.'
+              : account.employeeCount > 0
+                ? 'Employees reassigned and HR account deactivated successfully.'
+                : 'HR account deactivated successfully.',
+          );
+        },
+        error: (err: unknown) => {
+          this.saving.set(false);
+          this.error.set(
+            this.errorMessage(
+              err,
+              'Failed to change the HR account status.',
+            ),
+          );
+        },
+      });
   }
 
   private resetPassword(): void {

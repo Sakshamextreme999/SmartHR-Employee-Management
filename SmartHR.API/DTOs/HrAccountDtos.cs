@@ -1,3 +1,4 @@
+
 using System.ComponentModel.DataAnnotations;
 
 namespace SmartHR.API.DTOs;
@@ -64,6 +65,12 @@ public class HrAccountUpdateRequest
 public class HrAccountStatusRequest
 {
     public bool IsActive { get; set; }
+
+    /// <summary>
+    /// Destination HR account ID when deactivating an HR
+    /// who has assigned employees.
+    /// </summary>
+    public int? ReassignToHrAdminId { get; set; }
 }
 
 public class HrPasswordResetRequest
@@ -79,8 +86,8 @@ public class HrPasswordResetRequest
 public class HrAccountCreatedDto : HrAccountDto
 {
     /// <summary>
-    /// Returned once when the API generated a password. Null when the
-    /// SuperAdmin supplied the password.
+    /// Returned once when the API generated a password.
+    /// Null when the SuperAdmin supplied the password.
     /// </summary>
     public string? TemporaryPassword { get; set; }
 }
@@ -90,8 +97,8 @@ public class HrPasswordResetResultDto
     public string Message { get; set; } = string.Empty;
 
     /// <summary>
-    /// Returned once when the API generated a password. Null when the
-    /// SuperAdmin supplied the password.
+    /// Returned once when the API generated a password.
+    /// Null when the SuperAdmin supplied the password.
     /// </summary>
     public string? TemporaryPassword { get; set; }
 
